@@ -12,6 +12,15 @@ Wires the question engine and panel into an OpenWhispr checkout. The patch was c
 
 ## Build the fork
 
+OpenWhispr needs **Node 24 or later** (it ships an `.nvmrc`). Check with `node -v`. To switch:
+
+```bash
+nvm install 24 && nvm use 24          # with nvm; `nvm use` inside the checkout reads .nvmrc
+# or: brew install node@24 && brew link --overwrite --force node@24
+```
+
+Build Just-the-BA with the same Node version, so both use the same `node_modules` ABI.
+
 ```bash
 git clone https://github.com/OpenWhispr/openwhispr.git
 cd openwhispr
