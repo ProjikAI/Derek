@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "noEmit": true,
+    "paths": { "@just-the-ba/engine": ["../engine/src/index.ts"] }
+  },
+  "include": ["src", "demo", "test"]
+}

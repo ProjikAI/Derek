@@ -1,0 +1,24 @@
+# Fictional discovery call: a founder looking for a fractional CTO.
+Me: Hi Tom, good to meet you. What prompted the call?
+Tom: We're a Series A fintech, about 25 people. Our CTO left in March and the engineering team is kind of rudderless.
+Tom: We need someone to come in and modernise the platform.
+Me: What does modernise mean to you?
+Tom: The stack is a Rails monolith from 2017. Deploys take forever and things break a lot.
+Tom: Investors are asking about our tech roadmap for the next round, so it's urgent.
+Me: When's the raise?
+Tom: We want to start conversations in September.
+Me: Who's on the engineering team today?
+Tom: Six engineers, two of them senior. Nobody is really leading.
+Tom: Someone has to own hiring too, we have three open roles.
+Me: Who decides on bringing in a fractional CTO?
+Tom: Me and my co-founder Sarah. She's the CEO, she'll want to meet you.
+Me: How much time are you picturing each week?
+Tom: Probably a couple of days a week to start, then less over time.
+Me: And budget?
+Tom: We were paying the old CTO about 280k a year, so something less than that.
+Tom: We must stay SOC 2 compliant, we got certified last year.
+Me: What would success look like at the end of six months?
+Tom: A roadmap the board believes in, the three roles hired, and deploys that don't scare us.
+Me: What did you try before reaching out?
+Tom: We tried promoting one of the seniors to lead but he didn't want to manage people.
+Tom: Next step, I'll set up a call with Sarah next week.

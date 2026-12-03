@@ -1,0 +1,357 @@
+import type { Dimension, Template } from "./types.js";
+
+/**
+ * The default dimensions for a technical engagement (spec: "The discovery map").
+ * Slots are the individual facts that must be known. Cues drive the offline extractor only.
+ */
+export const TECHNICAL_DIMENSIONS: Dimension[] = [
+  {
+    id: "problem",
+    name: "Problem and trigger",
+    mustKnow: "What hurts, and why now",
+    exampleQuestion: "What happened that made this urgent this quarter?",
+    weight: 5,
+    slots: [
+      {
+        key: "pain",
+        label: "The pain",
+        hint: "The concrete problem in their words, with who feels it",
+        cues: ["problem", "pain", "struggl", "broken", "slow", "manual", "frustrat", "issue", "hurts", "costing"],
+        question: "What is the problem costing you today?",
+      },
+      {
+        key: "trigger",
+        label: "Why now",
+        hint: "The event or deadline that made this urgent now",
+        cues: ["why now", "this quarter", "recently", "urgent", "trigger", "because of", "since", "last month"],
+        question: "What happened that made this urgent now?",
+      },
+    ],
+  },
+  {
+    id: "outcome",
+    name: "Outcome",
+    mustKnow: "How they will know it worked",
+    exampleQuestion: "If this goes well, what is different in six months?",
+    weight: 5,
+    slots: [
+      {
+        key: "success",
+        label: "Success looks like",
+        hint: "An observable change that means the work succeeded",
+        cues: ["success", "goal", "outcome", "would mean", "different", "achieve", "win"],
+        question: "If this goes well, what is different in six months?",
+      },
+      {
+        key: "measure",
+        label: "Measure",
+        hint: "A number or test that shows success",
+        cues: ["measure", "metric", "kpi", "percent", "%", "reduce", "increase", "target"],
+        question: "How would you measure that it worked?",
+      },
+    ],
+  },
+  {
+    id: "people",
+    name: "People",
+    mustKnow: "Who decides, who uses it, who can block it",
+    exampleQuestion: "Who signs this off besides you?",
+    weight: 4,
+    slots: [
+      {
+        key: "decision_maker",
+        label: "Decision-maker",
+        hint: "The named person or role who signs off",
+        cues: ["sign off", "signs off", "sign-off", "approve", "decide", "decision", "ceo", "cfo", "my boss", "gm "],
+        question: "Who signs this off besides you?",
+      },
+      {
+        key: "users",
+        label: "Users",
+        hint: "Who will use the result day to day",
+        cues: ["users", "team uses", "staff", "customers", "analysts", "operators", "end user"],
+        question: "Who uses this day to day?",
+      },
+      {
+        key: "blockers",
+        label: "Who can block it",
+        hint: "People or functions with a veto (security, legal, IT)",
+        cues: ["security team", "legal", "compliance", "it team", "procurement", "veto", "block"],
+        question: "Who could stop this going ahead?",
+      },
+    ],
+  },
+  {
+    id: "current_state",
+    name: "Current state",
+    mustKnow: "Systems, team, what has been tried",
+    exampleQuestion: "What did you try before, and where did it stall?",
+    weight: 3,
+    slots: [
+      {
+        key: "systems",
+        label: "Systems",
+        hint: "The systems and stack in place today",
+        cues: ["system", "salesforce", "sap", "excel", "spreadsheet", "database", "aws", "azure", "stack", "platform"],
+        question: "What systems does this run on today?",
+      },
+      {
+        key: "team",
+        label: "Team",
+        hint: "Who on their side would work on it, and their skills",
+        cues: ["our team", "developers", "engineers", "in-house", "headcount", "contractor"],
+        question: "Who on your side would work on this with us?",
+      },
+      {
+        key: "tried",
+        label: "What was tried",
+        hint: "Earlier attempts and where they stalled",
+        cues: ["tried", "attempt", "pilot", "previous vendor", "last time", "proof of concept", "poc"],
+        question: "What did you try before, and where did it stall?",
+      },
+    ],
+  },
+  {
+    id: "scope",
+    name: "Scope edges",
+    mustKnow: "What is in, what is out, what it touches",
+    exampleQuestion: "Is the migration in scope, or only the new build?",
+    weight: 4,
+    slots: [
+      {
+        key: "in_scope",
+        label: "In scope",
+        hint: "The work they expect delivered",
+        cues: ["in scope", "include", "deliver", "build", "phase one", "mvp", "first version"],
+        question: "What must the first version include?",
+      },
+      {
+        key: "out_of_scope",
+        label: "Out of scope",
+        hint: "What is explicitly excluded",
+        cues: ["out of scope", "not in scope", "exclude", "later phase", "not now", "won't"],
+        question: "What is explicitly out of scope for now?",
+      },
+      {
+        key: "touches",
+        label: "What it touches",
+        hint: "Other systems, teams or processes affected",
+        cues: ["integrate", "touches", "upstream", "downstream", "connects to", "feeds"],
+        question: "Which other systems does this have to connect to?",
+      },
+    ],
+  },
+  {
+    id: "constraints",
+    name: "Constraints",
+    mustKnow: "Deadline, regulation, security, mandated technology",
+    exampleQuestion: "Is that date fixed by something external?",
+    weight: 4,
+    slots: [
+      {
+        key: "deadline",
+        label: "Deadline",
+        hint: "A date and what fixes it",
+        cues: ["deadline", "by june", "by july", "by the end", "go live", "launch", "due", "date"],
+        question: "Is there a date this has to land by?",
+      },
+      {
+        key: "regulation",
+        label: "Regulation and security",
+        hint: "Regulatory or security rules that apply",
+        cues: ["regulat", "apra", "asic", "gdpr", "soc 2", "iso", "privacy", "security", "audit", "compliance"],
+        question: "Which regulatory or security rules apply here?",
+      },
+      {
+        key: "mandated_tech",
+        label: "Mandated technology",
+        hint: "Technology they must or must not use",
+        cues: ["must use", "have to use", "standardised on", "mandated", "not allowed", "approved vendor"],
+        question: "Is any technology mandated or ruled out?",
+      },
+    ],
+  },
+  {
+    id: "data",
+    name: "Data and access",
+    mustKnow: "What data, where, what quality, who grants access",
+    exampleQuestion: "Who would give us access to that data?",
+    weight: 3,
+    slots: [
+      {
+        key: "sources",
+        label: "Data sources",
+        hint: "Which data and where it lives",
+        cues: ["data", "records", "warehouse", "files", "documents", "api", "export"],
+        question: "Where does that data live today?",
+      },
+      {
+        key: "quality",
+        label: "Data quality",
+        hint: "How clean and complete the data is",
+        cues: ["quality", "messy", "clean", "duplicates", "incomplete", "inconsistent"],
+        question: "How clean is that data today?",
+      },
+      {
+        key: "access",
+        label: "Access",
+        hint: "Who grants access, and how long it takes",
+        cues: ["access", "credentials", "permission", "grant", "login", "vpn"],
+        question: "Who would give us access to that data?",
+      },
+    ],
+  },
+  {
+    id: "risk",
+    name: "Dependencies and risk",
+    mustKnow: "Vendors, other projects, single points of failure",
+    exampleQuestion: "What else has to land for this to work?",
+    weight: 3,
+    slots: [
+      {
+        key: "dependencies",
+        label: "Dependencies",
+        hint: "Vendors or projects this depends on",
+        cues: ["depends on", "dependency", "vendor", "waiting on", "other project", "migration"],
+        question: "What else has to land for this to work?",
+      },
+      {
+        key: "risks",
+        label: "Risks",
+        hint: "What could derail it, including single points of failure",
+        cues: ["risk", "worried", "concern", "only person", "key person", "fail", "derail"],
+        question: "What worries you most about this project?",
+      },
+    ],
+  },
+  {
+    id: "commercials",
+    name: "Commercials",
+    mustKnow: "Budget range, engagement model, procurement",
+    exampleQuestion: "Is a budget set aside, or do we shape one?",
+    weight: 4,
+    slots: [
+      {
+        key: "budget",
+        label: "Budget",
+        hint: "A budget range, or whether one exists",
+        cues: ["budget", "spend", "cost", "price", "$", "k ", "thousand", "million", "funding"],
+        question: "Is a budget set aside, or do we shape one?",
+      },
+      {
+        key: "model",
+        label: "Engagement model",
+        hint: "Fixed price, time and materials, retainer",
+        cues: ["fixed price", "time and materials", "retainer", "day rate", "hourly", "per month"],
+        question: "Do you prefer a fixed price or time and materials?",
+      },
+      {
+        key: "procurement",
+        label: "Procurement",
+        hint: "Purchasing process, panels, vendor onboarding",
+        cues: ["procurement", "purchase order", "po", "panel", "tender", "rfp", "vendor onboarding", "msa"],
+        question: "What does your procurement process need from us?",
+      },
+    ],
+  },
+  {
+    id: "next_step",
+    name: "Next step",
+    mustKnow: "Who does what after the call",
+    exampleQuestion: "What do you need from me to decide?",
+    weight: 3,
+    slots: [
+      {
+        key: "next_action",
+        label: "Next action",
+        hint: "A named action, owner and date after the call",
+        cues: ["next step", "send me", "follow up", "proposal", "by friday", "next week", "i'll send", "we'll send"],
+        question: "What do you need from me to decide?",
+      },
+    ],
+  },
+];
+
+const OWNER = "local";
+
+function variant(id: string, name: string, description: string, promptHints: string[], tweak?: (d: Dimension[]) => Dimension[]): Template {
+  const dims = structuredClone(TECHNICAL_DIMENSIONS);
+  return { id, owner: OWNER, name, description, promptHints, dimensions: tweak ? tweak(dims) : dims };
+}
+
+function weigh(dims: Dimension[], weights: Record<string, number>): Dimension[] {
+  return dims.map((d) => (weights[d.id] !== undefined ? { ...d, weight: weights[d.id]! } : d));
+}
+
+export const DEFAULT_TEMPLATE_ID = "technical";
+
+export const BUILT_IN_TEMPLATES: Template[] = [
+  variant("technical", "Technical engagement", "Default discovery map for a technical engagement.", [
+    "Prefer questions that would change scope, price or feasibility.",
+  ]),
+  variant(
+    "ai-delivery",
+    "AI delivery",
+    "Scoping an AI build: use case, data, evaluation and risk.",
+    [
+      "Pin down what 'AI', 'agent' or 'automate' means to them in concrete steps.",
+      "Ask how they would judge an answer as right or wrong; that becomes the evaluation set.",
+      "Probe data access and privacy early; they decide feasibility.",
+    ],
+    (d) => {
+      const w = weigh(d, { data: 5, risk: 4 });
+      const outcome = w.find((x) => x.id === "outcome");
+      outcome?.slots.push({
+        key: "evaluation",
+        label: "How answers are judged",
+        hint: "How they would tell a right answer from a wrong one",
+        cues: ["accuracy", "evaluate", "right answer", "hallucinat", "test set", "ground truth"],
+        question: "How would you tell a good answer from a bad one?",
+      });
+      return w;
+    },
+  ),
+  variant(
+    "fractional-cto",
+    "Fractional CTO",
+    "Scoping an ongoing technology leadership engagement.",
+    [
+      "Find out which decisions they want owned versus advised on.",
+      "Ask about the team's shape and who the CTO would manage.",
+      "Pin down cadence and time commitment.",
+    ],
+    (d) => weigh(d, { people: 5, current_state: 5, commercials: 4 }),
+  ),
+  variant(
+    "code-review",
+    "Code review",
+    "Scoping a code or architecture review.",
+    [
+      "Ask what decision the review will inform.",
+      "Pin down the repositories, size, and who grants access.",
+      "Ask who will read the report and what form helps them.",
+    ],
+    (d) => weigh(d, { data: 5, scope: 5, outcome: 4 }),
+  ),
+  variant(
+    "fund-admin",
+    "Fund administration",
+    "Scoping fund administration technology or operations work.",
+    [
+      "Use fund-administration vocabulary: unit registry, NAV, custodian, responsible entity, AFSL.",
+      "Ask which regulator obligations apply (ASIC, APRA, AML/CTF) and who carries them.",
+      "Probe reconciliation volumes and month-end timing.",
+    ],
+    (d) => weigh(d, { constraints: 5, data: 4 }),
+  ),
+];
+
+export function getTemplate(id: string, extra: Template[] = []): Template {
+  const t = [...extra, ...BUILT_IN_TEMPLATES].find((x) => x.id === id);
+  if (!t) throw new Error(`Unknown template "${id}"`);
+  return t;
+}
+
+export function allSlots(template: Template): { dimension: Dimension; slot: Dimension["slots"][number] }[] {
+  return template.dimensions.flatMap((dimension) => dimension.slots.map((slot) => ({ dimension, slot })));
+}

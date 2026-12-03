@@ -1,0 +1,37 @@
+# Fictional discovery call: an insurer wants "an AI agent" for customer onboarding.
+# Format: [mm:ss] Speaker: text. "Me" is the consultant.
+[00:00] Me: Thanks for making the time. Tell me what's going on.
+[00:04] Priya: So we want to build an AI agent for customer onboarding. The board has been asking about AI and this feels like the obvious place.
+[00:15] Me: Okay. Walk me through onboarding as it works today.
+[00:19] Priya: Right now a new policyholder fills in a form, then our ops team re-keys it into the platform. It's really slow and we get lots of errors.
+[00:31] Priya: The team is drowning, honestly. And we need it live soon.
+[00:37] Me: Got it. Who's on the ops team?
+[00:40] Priya: About twelve people in Brisbane. They handle onboarding and endorsements.
+[00:47] Me: And what have you tried so far?
+[00:50] Priya: We did a pilot with a chatbot vendor last year but it stalled. The answers were wrong a lot of the time and compliance got nervous.
+[01:04] Me: What made compliance nervous specifically?
+[01:08] Priya: It was giving product advice it shouldn't. We're under ASIC's design and distribution rules so anything customer-facing has to be reviewed.
+[01:20] Priya: Also it has to run on Azure, that's non-negotiable.
+[01:26] Me: Understood.
+[01:28] Priya: We'd also want it to integrate with the CRM and the policy admin system.
+[01:35] Me: Which CRM?
+[01:37] Priya: Dynamics. The policy admin system is a legacy thing called Genesis that nobody really understands anymore.
+[01:47] Priya: Someone will need to figure out the Genesis API, there's no documentation.
+[01:54] Me: How much data are we talking about for onboarding each month?
+[01:58] Priya: Many applications. It spikes at end of financial year.
+[02:05] Me: Okay.
+[02:07] Priya: In terms of success, I'd say if the team stops drowning, that's a win.
+[02:14] Me: And on budget, where are you at?
+[02:17] Priya: We've got some money set aside from the innovation fund but I'd need to check how much.
+[02:25] Priya: My GM would need to approve anything over a certain amount, and procurement will want us on their panel.
+[02:34] Me: Who's your GM?
+[02:36] Priya: Marcus Lee, GM of Operations. He's the one who'll sign off.
+[02:43] Priya: Our security team will want to review any vendor too, that took three months last time.
+[02:52] Me: Three months is a long time. Is there a date driving this?
+[02:56] Priya: We want it done by July.
+[03:00] Me: What happens in July?
+[03:03] Priya: That's when the new financial year starts and volumes go up. Also the board review is in August.
+[03:12] Priya: The data's a bit messy too, there are duplicates across Dynamics and Genesis.
+[03:19] Me: Okay, that's helpful. What would you need from me to take this forward?
+[03:24] Priya: Send me a proposal and I'll take it to Marcus.
+[03:29] Me: Will do. Thanks Priya.

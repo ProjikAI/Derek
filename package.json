@@ -1,0 +1,25 @@
+{
+  "name": "just-the-ba",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Live Meeting Question Prompter: a question engine, replay harness and ask-next panel for discovery calls.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/engine",
+    "packages/panel"
+  ],
+  "scripts": {
+    "build": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel",
+    "test": "npm test -w @just-the-ba/engine && npm test -w @just-the-ba/panel",
+    "typecheck": "npm run typecheck -w @just-the-ba/engine && npm run typecheck -w @just-the-ba/panel",
+    "replay": "tsx packages/engine/src/replay/cli.ts",
+    "demo": "npm run dev -w @just-the-ba/panel"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}
