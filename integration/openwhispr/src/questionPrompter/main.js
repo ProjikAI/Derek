@@ -280,11 +280,30 @@ function unregisterHotkeys() {
 function initQuestionPrompter({ databaseManager, environmentManager, debugLogger }) {
   if (ctx) return ctx;
   const log = debugLogger || { warn: console.warn, error: console.error, debug: () => {} };
-  const store = new SqliteStore(rawDb(databaseManager), loadCipher());
   const settings = loadSettings();
-  // Retention: delete sessions older than the period you set.
-  store.purgeBefore(Date.now() - settings.retentionDays * 86_400_000).catch(() => {});
-  ctx = { store, environmentManager, log, session: null, registered: [], idleTimer: null, pendingBrief: null };
+  // Open the encrypted store on first use, not at startup. Unsealing the key reads the macOS
+  // Keychain synchronously, which can show a permission prompt; at startup that blocks the
+  // main process before OpenWhispr has opened any window.
+  let store = null;
+  const getStore = () => {
+    if (!store) {
+      store = new SqliteStore(rawDb(databaseManager), loadCipher());
+      // Retention: delete sessions older than the period you set.
+      store.purgeBefore(Date.now() - loadSettings().retentionDays * 86_400_000).catch(() => {});
+    }
+    return store;
+  };
+  ctx = {
+    get store() {
+      return getStore();
+    },
+    environmentManager,
+    log,
+    session: null,
+    registered: [],
+    idleTimer: null,
+    pendingBrief: null,
+  };
 
   tap.bus.on("segment", (payload) => {
     const s = ctx.session;
@@ -325,8 +344,8 @@ function initQuestionPrompter({ databaseManager, environmentManager, debugLogger
     return next;
   });
   ipcMain.handle("qp:set-api-key", async (_e, key) => environmentManager._saveKey(KEY_NAME, key));
-  ipcMain.handle("qp:delete-session", (_e, sessionId) => store.deleteSession(sessionId));
-  ipcMain.handle("qp:list-sessions", () => store.sessions());
+  ipcMain.handle("qp:delete-session", (_e, sessionId) => getStore().deleteSession(sessionId));
+  ipcMain.handle("qp:list-sessions", () => getStore().sessions());
   ipcMain.handle("qp:copy", (_e, text) => clipboard.writeText(String(text)));
 
   const startKey = settings.hotkeys.start;

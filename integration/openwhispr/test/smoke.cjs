@@ -8,6 +8,7 @@ const assert = require("assert");
 const { EventEmitter } = require("events");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "qp-smoke-"));
+let keychainCalls = 0;
 const sent = [];
 const windows = [];
 const shortcuts = new Map();
@@ -40,7 +41,11 @@ const fakeElectron = {
     handle: (ch, fn) => handlers.set(ch, fn),
   },
   globalShortcut: { register: (a, fn) => (shortcuts.set(a, fn), true), unregister: (a) => shortcuts.delete(a) },
-  safeStorage: { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => b.toString().slice(4) },
+  safeStorage: {
+    isEncryptionAvailable: () => true,
+    encryptString: (s) => (keychainCalls++, Buffer.from(`enc:${s}`)),
+    decryptString: (b) => (keychainCalls++, b.toString().slice(4)),
+  },
   screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }) },
   clipboard: { writeText: () => {} },
 };
@@ -78,6 +83,7 @@ const db = {
   const settingsFile = path.join(tmp, "question-prompter.json");
   fs.writeFileSync(settingsFile, JSON.stringify({ exportDir: path.join(tmp, "briefs") }));
   qp.initQuestionPrompter({ databaseManager: { db }, environmentManager: { _getKey: async () => null }, debugLogger: { warn() {}, error: console.error, debug() {} } });
+  assert.strictEqual(keychainCalls, 0, "startup must not touch the Keychain (it can block on a prompt)");
 
   const t0 = Date.now();
   const say = (source, text, dt) => {
