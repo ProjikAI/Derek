@@ -27,6 +27,13 @@ cd openwhispr
 git checkout $(cat ../Just-the-BA/integration/openwhispr/UPSTREAM_COMMIT)   # or a newer commit, then fix any patch conflicts
 
 QP=../Just-the-BA/integration/openwhispr
+# OpenWhispr's own install first. Its postinstall applies its patches and rebuilds native
+# modules (better-sqlite3 and others) for Electron. Newer npm blocks dependency install
+# scripts until approved, so approve them, then run a bare install:
+npm install-scripts approve better-sqlite3 onnxruntime-node ffmpeg-static esbuild fsevents electron-winstaller
+npm install
+npx electron-builder install-app-deps   # rebuild native modules for Electron (fixes NODE_MODULE_VERSION errors)
+
 git apply "$QP/openwhispr-touchpoints.patch"
 cp -R "$QP/src/questionPrompter" src/
 cp "$QP/src/components/settings/QuestionPrompterSettings.tsx" src/components/settings/
