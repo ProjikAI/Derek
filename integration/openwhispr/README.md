@@ -36,7 +36,7 @@ npm install ../Just-the-BA/packages/engine @anthropic-ai/sdk
 
 # Panel renderer:
 (cd ../Just-the-BA && npm run build -w @just-the-ba/panel)
-npx vite build --config src/questionPrompter/renderer/vite.config.ts
+npx vite build --config src/questionPrompter/renderer/vite.config.ts   # finds Just-the-BA via the installed engine link; else set JTBA_DIR=/path/to/Just-the-BA
 
 npm run dev
 ```
