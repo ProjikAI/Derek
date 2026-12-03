@@ -173,6 +173,15 @@ export function Control() {
               Try with a recording…
             </button>
           </div>
+          {!whisperOk && (
+            <p className="hint">
+              {!w.binary
+                ? "Before your first meeting, install Whisper (see Setup below)."
+                : st.download
+                  ? "Downloading the speech model. Start meeting turns on when it finishes."
+                  : "Before your first meeting, download the speech model: click Download under Setup below."}
+            </p>
+          )}
           <p className="muted small">
             Or press {(settings.hotkeys.start ?? "").replace("Control", "⌃").replace("Alt", "⌥").replace(/\+/g, "")} anywhere. Use headphones if you can: the app removes your speakers' echo, but headphones are cleaner.
           </p>
@@ -224,8 +233,8 @@ export function Control() {
                 ))}
               </select>
               {!w.modelPresent && !st.download && (
-                <button className="btn" onClick={() => void run(() => api().downloadModel(settings.whisper.model))}>
-                  Download
+                <button className="btn primary" onClick={() => void run(() => api().downloadModel(settings.whisper.model))}>
+                  Download ({MODELS.find((m) => m.id === settings.whisper.model)?.label.split(" · ")[1]})
                 </button>
               )}
             </div>
