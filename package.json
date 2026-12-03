@@ -7,14 +7,17 @@
   "type": "module",
   "workspaces": [
     "packages/engine",
-    "packages/panel"
+    "packages/panel",
+    "apps/desktop"
   ],
   "scripts": {
-    "build": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel",
-    "test": "npm test -w @just-the-ba/engine && npm test -w @just-the-ba/panel",
-    "typecheck": "npm run typecheck -w @just-the-ba/engine && npm run typecheck -w @just-the-ba/panel",
+    "build": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run build -w just-the-ba",
+    "test": "npm test -w @just-the-ba/engine && npm test -w @just-the-ba/panel && npm test -w just-the-ba",
+    "typecheck": "npm run typecheck -w @just-the-ba/engine && npm run typecheck -w @just-the-ba/panel && npm run typecheck -w just-the-ba",
     "replay": "tsx packages/engine/src/replay/cli.ts",
-    "demo": "npm run dev -w @just-the-ba/panel"
+    "demo": "npm run dev -w @just-the-ba/panel",
+    "app": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run dev -w just-the-ba",
+    "package:mac": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run package -w just-the-ba"
   },
   "engines": {
     "node": ">=20"

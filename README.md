@@ -2,14 +2,56 @@
 
 During a discovery call, shows **one** well-timed question to ask next. After the call, writes a discovery brief and a follow-up email.
 
-It is built as a fork of [OpenWhispr](https://github.com/OpenWhispr/openwhispr) (MIT). This repo holds the parts that are ours:
+It is a small Mac app. It listens to your microphone and to the call's audio, and transcribes both on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Claude reads the transcript and suggests questions. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than an Anthropic API key.
 
 | Path | What it is |
 |---|---|
-| `packages/engine` | The question engine: discovery map, fast loop (extract facts and gap signals), slow loop (draft questions), code gate, brief writer, storage, and the replay harness. No Electron. |
+| `apps/desktop` | The Mac app (Electron): audio capture, local Whisper transcription, windows, hotkeys, settings. |
+| `packages/engine` | The question engine: discovery map, fast loop (facts and gap signals), slow loop (questions), code gate, brief writer, storage, and the replay harness. No Electron. |
 | `packages/panel` | The React ask-next panel (question, coverage chips, transcript) and the brief view, plus a browser demo. |
-| `integration/openwhispr` | The files and patch that wire the engine and panel into an OpenWhispr checkout. |
-| `fixtures/transcripts` | Fictional meetings for replay and the demo. |
+| `fixtures/transcripts` | Fictional meetings for replay and tests. |
+
+## Install on a Mac
+
+You need macOS 14.2 or later, Node 20 or later, and Homebrew.
+
+```bash
+brew install whisper-cpp           # the local speech-to-text server (whisper-server)
+git clone <this repo> Just-the-BA && cd Just-the-BA
+npm install
+npm run package:mac                # builds "Just the BA.app"
+open apps/desktop/release/mac-arm64  # drag "Just the BA" into Applications, then open it
+```
+
+(On an Intel Mac the folder is `release/mac`.)
+
+Then, in the app:
+
+1. **Speech model**: click **Download** (base.en, 148 MB). Use small.en for better accuracy on Apple Silicon.
+2. **Claude API key**: paste your key and click **Save**. It is stored in your Keychain.
+3. **Start meeting**. macOS asks for the **Microphone** and for **Screen & System Audio Recording**. Allow both. If macOS asks you to quit and reopen the app, do that, then start again.
+
+To try it without a meeting, click **Try with a recording…** and choose an audio file of a conversation. It plays as the other side of the call.
+
+To run from source instead of building the app, use `npm run app`. macOS then gives the permissions to your terminal app (Terminal, iTerm, VS Code), not to "Just the BA".
+
+### During a meeting
+
+The ask-next panel floats at the top right, above other windows, and is hidden from screen shares.
+
+| Hotkey | Action |
+|---|---|
+| ⌃⌥S | Start or end a meeting |
+| ⌃⌥N | Next question |
+| ⌃⌥D | Dismiss |
+| ⌃⌥G | Dig deeper on the current topic |
+| ⌃⌥P | Pin (ask before you leave) |
+| ⌃⌥M | Mark this moment |
+| ⌃⌥Space | Pause or resume (nothing is transcribed while paused) |
+
+When the meeting ends, the brief and draft email open in a window and are saved to `~/Documents/Just the BA`.
+
+Use headphones if you can. On speakers, your mic also hears the other side; the app removes those echoes, but headphones are cleaner.
 
 ## Quick start
 
@@ -17,10 +59,11 @@ Needs Node 20 or later.
 
 ```bash
 npm install
-npm test          # engine and panel tests
+npm test          # engine, panel and app tests
 npm run typecheck
 npm run build
 npm run demo      # plays a fixture through the engine in the browser panel
+npm run app       # builds and runs the Mac app from source
 ```
 
 ## Replay harness (phase 0)
@@ -39,7 +82,7 @@ npm run replay -- rate .replay/<run>.json
 npm run replay -- report .replay/*.json
 ```
 
-Inputs: plain `Name: text` lines, Zoom or Teams `.vtt`, or JSON/JSONL (including segment recordings from the app). Use `--me "<name>"` if the tool guesses the wrong speaker, `--in-person` for one shared mic, `--prep <file>` for a prep pack and `--brief` to write the brief.
+Inputs: plain `Name: text` lines, Zoom or Teams `.vtt`, or JSON/JSONL. Turn on **Save transcripts for the replay harness** in the app's settings to replay your own meetings; the files are in `~/Library/Application Support/Just the BA/recordings`. Use `--me "<name>"` if the tool guesses the wrong speaker, `--in-person` for one shared mic, `--prep <file>` for a prep pack and `--brief` to write the brief.
 
 The exit bar from the spec is **more than 50% useful and no more than 10% wrong**. `report` says whether the rated runs pass.
 
@@ -66,32 +109,57 @@ Default models: fast loop `claude-haiku-5-5`, questions `claude-sonnet-5-5`, bri
 - **Before you leave**: in the last 10 minutes, lists pinned questions, carried-over questions, then the biggest gaps.
 - If a Claude call fails or is too slow, the engine falls back to the offline rules for that call.
 
-## The app (phase 1 and 2)
-
-See [`integration/openwhispr/README.md`](integration/openwhispr/README.md) for building the Mac app from an OpenWhispr checkout.
-
 ## Privacy
 
 - Records are encrypted at rest (AES-256-GCM). In the app, the key is sealed with Electron `safeStorage` (macOS Keychain).
 - Each record has an owner field. Sessions are purged after the retention period (default 90 days).
-- Audio is discarded by default; only the transcript is kept.
+- Audio is transcribed on your Mac by whisper.cpp and never saved or sent anywhere. Only the transcript is kept.
 - The API key is stored in the Keychain.
 - Clients on the local-only list never go to cloud models; they use the offline rules.
 - The panel window uses content protection, so screen sharing does not show it.
+
+## How transcription works
+
+- A hidden window captures the default microphone (you) and the Mac's system audio (them) at 16 kHz, using Chromium's screen-share API with loopback audio. The video track is dropped at once.
+- Each channel is cut into utterances on pauses (energy-based voice detection), and each utterance goes to a local `whisper-server` on a random localhost port.
+- While someone talks, the engine is told that channel is busy, so no question appears mid-sentence or while Whisper is still working.
+- Whisper's usual inventions on silence ("Thank you.", "[BLANK_AUDIO]") are dropped. A mic line that repeats a recent call line is treated as speaker echo and removed.
+
+## Tests
+
+```bash
+npm test
+```
+
+Engine, panel and audio unit tests. Two more need extra tools:
+
+```bash
+# Real whisper-server on synthetic speech (needs espeak-ng):
+WHISPER_SERVER_BIN=$(which whisper-server) WHISPER_MODEL="$HOME/Library/Application Support/Just the BA/models/ggml-base.en.bin" \
+  npm test -w just-the-ba
+
+# The whole app on Linux under Xvfb: a fake mic, a spoken call, Whisper, the engine and the brief:
+WHISPER_SERVER_BIN=... WHISPER_MODEL=... apps/desktop/test/e2e/run.sh
+```
 
 ## Status
 
 | Phase | Status |
 |---|---|
 | 0 — engine and replay | Done. Tested with offline rules and a fake Claude client. |
-| 1 — fork thin slice | Done as a patch and files. Tested with mocked Electron; not yet run on a Mac. |
-| 2 — client-ready features | Mostly done: brief, follow-up email, hotkeys, templates, settings, retention, encryption. |
-| 3 — prep, memory, in-person | Partly done: prep pack input, carried-over questions, in-person speaker tagging in the engine. No calendar start or prep UI yet. |
-| 4 — local and phone | Not started. |
+| 1 — thin slice | Done as a standalone Mac app (the OpenWhispr fork was dropped: too tied to its accounts and cloud). Tested end to end on Linux; not yet on a Mac. |
+| 2 — client-ready features | Mostly done: brief, follow-up email, hotkeys, templates, settings, retention, encryption, past meetings. |
+| 3 — prep, memory, in-person | Partly done: carried-over questions between meetings with the same client. No calendar start, prep-pack screen or in-person mode in the app yet. |
+| 4 — local and phone | Transcription is already local. Local question models and the phone view are not started. |
+
+### Verified
+
+- Unit tests for the engine, panel, voice detection, echo removal and Whisper clean-up.
+- Live Whisper: synthetic speech through the segmenter and a real whisper-server with base.en.
+- End to end on Linux: Electron 43 with Chromium's real audio pipeline (a fake mic file and a recording as the call), whisper-server, the engine with offline rules, the panel and the brief. Over a 3-minute call, every line was transcribed and labelled to the right side, and four questions were shown, each after the client finished speaking.
 
 ### Not yet verified
 
-- **No live Claude call has been made.** The Claude path is tested against a fake client that checks request shape only. Run a replay with `--models claude` and rate it before using it with a client.
-- The app has not run on a Mac. macOS audio capture, real segment timestamps (the adapter guesses the time base), and the floating panel all need a real test.
-- Pause stops the engine taking events; it does not stop OpenWhispr's capture.
-- A per-session "keep audio" option is in settings but not wired into OpenWhispr's recorder.
+- **On a Mac.** System audio capture, the permission prompts, the packaged app and its signing all need a first run on your Mac.
+- **A live Claude call.** No API key was available here; the Claude path is tested against a fake client only.
+- Whether `brew install whisper-cpp` puts `whisper-server` on your PATH. If the app can't find it, use **Choose whisper-server…** in Setup.

@@ -1,7 +1,0 @@
-html, body { margin: 0; background: var(--qp-bg); color: var(--qp-text); font-family: var(--qp-font); }
-/* Frameless always-on-top strip: a thin bar to drag the window by. */
-.qp-drag { height: 14px; -webkit-app-region: drag; }
-.qp-panel { max-width: none; }
-.qp-panel button, .qp-panel a { -webkit-app-region: no-drag; }
-.qp-footer { padding: 0 12px 12px; text-align: right; }
-.qp-brief { padding: 20px; }

@@ -1,0 +1,392 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, type AppStatus, type SessionRow, type Settings, type WhisperModelId } from "./api.js";
+
+const MODELS: { id: WhisperModelId; label: string }[] = [
+  { id: "base.en", label: "base.en · 148 MB · fast" },
+  { id: "small.en", label: "small.en · 488 MB · more accurate" },
+  { id: "medium.en", label: "medium.en · 1.5 GB · most accurate, slow" },
+  { id: "small", label: "small · 488 MB · other languages" },
+];
+
+function mb(n: number): string {
+  return `${Math.round(n / 1_000_000)} MB`;
+}
+
+function elapsed(since: number): string {
+  const s = Math.max(0, Math.floor((Date.now() - since) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function Dot({ ok, warn }: { ok: boolean; warn?: boolean }) {
+  return <span className={`dot ${ok ? "dot-ok" : warn ? "dot-warn" : "dot-bad"}`} aria-hidden />;
+}
+
+function Meter({ level, label, state }: { level: number; label: string; state: string }) {
+  const pct = Math.min(100, Math.round(Math.sqrt(level) * 220));
+  const on = state === "on";
+  return (
+    <div className="meter-row">
+      <span className="meter-label">{label}</span>
+      <div className="meter" role="meter" aria-label={`${label} level`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="meter-fill" style={{ width: on ? `${pct}%` : "0%" }} />
+      </div>
+      <span className={`meter-state ${on ? "" : "bad"}`}>{state === "on" ? "" : state}</span>
+    </div>
+  );
+}
+
+export function Control() {
+  const [st, setSt] = useState<AppStatus>();
+  const [settings, setSettings] = useState<Settings>();
+  const [templates, setTemplates] = useState<{ id: string; name: string }[]>([]);
+  const [sessions, setSessions] = useState<SessionRow[] | undefined>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState("");
+  const [client, setClient] = useState("");
+  const [templateId, setTemplateId] = useState<string>();
+  const [key, setKey] = useState("");
+  const [, tick] = useState(0);
+
+  useEffect(() => {
+    void api().status().then(setSt);
+    void api().getSettings().then(setSettings);
+    void api().templates().then(setTemplates);
+    const offS = api().onStatus(setSt);
+    const offE = api().onError(setError);
+    const t = setInterval(() => tick((x) => x + 1), 1000);
+    return () => {
+      offS();
+      offE();
+      clearInterval(t);
+    };
+  }, []);
+
+  const run = useCallback(async (fn: () => Promise<unknown>) => {
+    setError(undefined);
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const save = (patch: Partial<Settings>) => void api().setSettings(patch).then(setSettings);
+
+  if (!st || !settings) return <p className="muted pad">Loading…</p>;
+  const w = st.whisper;
+  const whisperOk = !!w.binary && w.modelPresent;
+  const live = st.session;
+  const isMac = st.platform === "darwin";
+
+  const start = (simulate?: string) =>
+    run(() => api().start({ title, client, templateId: templateId ?? settings.defaultTemplate, simulate }));
+
+  return (
+    <main className="control">
+      <header className="top">
+        <h1>Just the BA</h1>
+        <p className="muted">One good question at a time, then the brief.</p>
+      </header>
+
+      {error && (
+        <div className="error" role="alert">
+          {error}
+          <button className="link" onClick={() => setError(undefined)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {live ? (
+        <section className="card live">
+          <div className="row between">
+            <div>
+              <div className="eyebrow">{live.paused ? "Paused" : "In a meeting"}</div>
+              <h2>{live.title}</h2>
+            </div>
+            <div className="clock">{elapsed(live.startedAt)}</div>
+          </div>
+          <Meter label="You" level={st.stats?.level.mic ?? 0} state={st.capture.mic} />
+          <Meter label={live.simulate ? `Call (${live.simulate})` : "Call"} level={st.stats?.level.system ?? 0} state={st.capture.system} />
+          {st.capture.system !== "on" && st.capture.system !== "starting" && isMac && (
+            <p className="hint">
+              No call audio. Allow Just the BA under <b>Screen &amp; System Audio Recording</b>, then start again.{" "}
+              <button className="link" onClick={() => void api().openPrivacy("screen")}>
+                Open settings
+              </button>
+            </p>
+          )}
+          {st.stats && (
+            <p className="muted small">
+              {st.stats.utterances} lines transcribed
+              {st.stats.lastLatencyMs !== undefined && ` · Whisper ${(st.stats.lastLatencyMs / 1000).toFixed(1)} s`}
+              {st.stats.queue > 1 && ` · ${st.stats.queue} waiting`}
+              {st.stats.dropped.echo > 0 && ` · ${st.stats.dropped.echo} echoes removed`}
+            </p>
+          )}
+          <div className="row">
+            <button className="btn primary" disabled={st.ending || busy} onClick={() => void run(() => api().end())}>
+              {st.ending ? "Writing the brief…" : "End and write brief"}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="card">
+          <h2>New meeting</h2>
+          <label className="field">
+            Title
+            <input value={title} placeholder="Discovery call" onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <label className="field">
+            Client <span className="muted">(links questions across meetings)</span>
+            <input value={client} placeholder="Acme" onChange={(e) => setClient(e.target.value)} />
+          </label>
+          <label className="field">
+            Template
+            <select value={templateId ?? settings.defaultTemplate} onChange={(e) => setTemplateId(e.target.value)}>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="row">
+            <button className="btn primary" disabled={!whisperOk || busy || st.ending} onClick={() => void start()}>
+              {w.state === "starting" ? "Starting Whisper…" : "Start meeting"}
+            </button>
+            <button
+              className="btn"
+              disabled={!whisperOk || busy || st.ending}
+              title="Plays an audio file as the other side of the call, to try the app without a meeting"
+              onClick={() =>
+                void run(async () => {
+                  const file = await api().chooseRecording();
+                  if (file) await api().start({ title: title || "Test with a recording", client, templateId: templateId ?? settings.defaultTemplate, simulate: file });
+                })
+              }
+            >
+              Try with a recording…
+            </button>
+          </div>
+          <p className="muted small">
+            Or press {(settings.hotkeys.start ?? "").replace("Control", "⌃").replace("Alt", "⌥").replace(/\+/g, "")} anywhere. Use headphones if you can: the app removes your speakers' echo, but headphones are cleaner.
+          </p>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>Setup</h2>
+
+        <div className="check">
+          <Dot ok={!!w.binary} />
+          <div className="check-body">
+            <div className="check-title">Whisper (speech to text, on this Mac)</div>
+            {w.binary ? (
+              <div className="muted small mono">{w.binary}</div>
+            ) : (
+              <>
+                <p className="small">
+                  Install it once in Terminal: <code>brew install whisper-cpp</code>
+                </p>
+                <div className="row">
+                  <button className="btn" onClick={() => void api().status().then(setSt)}>
+                    Check again
+                  </button>
+                  <button className="btn" onClick={() => void api().chooseWhisperServer().then(setSettings)}>
+                    Choose whisper-server…
+                  </button>
+                </div>
+              </>
+            )}
+            {w.state === "error" && <p className="bad small">{w.error}</p>}
+          </div>
+        </div>
+
+        <div className="check">
+          <Dot ok={w.modelPresent} warn={!!st.download} />
+          <div className="check-body">
+            <div className="check-title">Speech model</div>
+            <div className="row">
+              <select
+                value={settings.whisper.model}
+                disabled={!!st.download || !!live}
+                onChange={(e) => save({ whisper: { ...settings.whisper, model: e.target.value as WhisperModelId } })}
+              >
+                {MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              {!w.modelPresent && !st.download && (
+                <button className="btn" onClick={() => void run(() => api().downloadModel(settings.whisper.model))}>
+                  Download
+                </button>
+              )}
+            </div>
+            {st.download && (
+              <div className="progress-row">
+                <progress max={st.download.total || 1} value={st.download.received} />
+                <span className="small muted">
+                  {mb(st.download.received)} of {mb(st.download.total)}
+                </span>
+                <button className="link" onClick={() => void api().cancelDownload()}>
+                  Cancel
+                </button>
+              </div>
+            )}
+            {st.downloadError && <p className="bad small">Download failed: {st.downloadError}</p>}
+            {w.modelPresent && <div className="muted small">Downloaded. Audio never leaves this Mac.</div>}
+          </div>
+        </div>
+
+        <div className="check">
+          <Dot ok={st.apiKey !== "none"} warn />
+          <div className="check-body">
+            <div className="check-title">Claude API key (for the questions and brief)</div>
+            {st.apiKey === "none" ? (
+              <>
+                <div className="row">
+                  <input type="password" value={key} placeholder="sk-ant-…" onChange={(e) => setKey(e.target.value)} aria-label="Anthropic API key" />
+                  <button
+                    className="btn"
+                    disabled={!key.trim()}
+                    onClick={() =>
+                      void run(async () => {
+                        await api().setApiKey(key);
+                        setKey("");
+                      })
+                    }
+                  >
+                    Save
+                  </button>
+                </div>
+                <p className="muted small">Stored in your Keychain. Without a key the app uses its offline rules, which are much less specific.</p>
+              </>
+            ) : (
+              <div className="row small">
+                <span className="muted">{st.apiKey === "saved" ? "Saved in your Keychain." : "Using ANTHROPIC_API_KEY from the environment."}</span>
+                {st.apiKey === "saved" && (
+                  <button className="link" onClick={() => void run(() => api().clearApiKey())}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {isMac && (
+          <div className="check">
+            <Dot ok={st.capture.mic === "on" && st.capture.system === "on"} warn />
+            <div className="check-body">
+              <div className="check-title">Permissions</div>
+              <p className="muted small">
+                macOS asks the first time you start a meeting. If you said no, allow <b>Just the BA</b> under Microphone and under Screen &amp; System Audio Recording, then quit and reopen the app.
+              </p>
+              <div className="row">
+                <button className="btn" onClick={() => void api().openPrivacy("microphone")}>
+                  Microphone settings
+                </button>
+                <button className="btn" onClick={() => void api().openPrivacy("screen")}>
+                  System audio settings
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <details className="card">
+        <summary>
+          <h2>Settings</h2>
+        </summary>
+        <label className="field">
+          Default template
+          <select value={settings.defaultTemplate} onChange={(e) => save({ defaultTemplate: e.target.value })}>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Delete meetings after (days)
+          <input type="number" min={1} value={settings.retentionDays} onChange={(e) => save({ retentionDays: Math.max(1, Number(e.target.value) || 1) })} />
+        </label>
+        <label className="field">
+          End a meeting after this many minutes of silence
+          <input type="number" min={1} value={settings.idleEndMinutes} onChange={(e) => save({ idleEndMinutes: Math.max(1, Number(e.target.value) || 1) })} />
+        </label>
+        <label className="field">
+          Local-only clients, one per line <span className="muted">(never sent to Claude)</span>
+          <textarea
+            rows={3}
+            defaultValue={settings.localOnlyClients.join("\n")}
+            onBlur={(e) => save({ localOnlyClients: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })}
+          />
+        </label>
+        <label className="check-inline">
+          <input type="checkbox" checked={settings.recordSegments} onChange={(e) => save({ recordSegments: e.target.checked })} />
+          Save transcripts for the replay harness
+        </label>
+        <div className="grid3">
+          {(["fast", "slow", "brief"] as const).map((k) => (
+            <label key={k} className="field">
+              {k === "fast" ? "Listening model" : k === "slow" ? "Question model" : "Brief model"}
+              <input value={settings.models[k]} onChange={(e) => save({ models: { ...settings.models, [k]: e.target.value } })} />
+            </label>
+          ))}
+        </div>
+        <p className="muted small">Briefs are saved to {st.exportDir}.</p>
+      </details>
+
+      <details
+        className="card"
+        onToggle={(e) => {
+          if ((e.target as HTMLDetailsElement).open && !sessions) void run(async () => setSessions(await api().sessions()));
+        }}
+      >
+        <summary>
+          <h2>Past meetings</h2>
+        </summary>
+        {sessions?.length === 0 && <p className="muted small">None yet.</p>}
+        <ul className="sessions">
+          {sessions?.map((s) => (
+            <li key={s.id}>
+              <span>
+                {new Date(s.startedAt).toLocaleDateString()} · {s.title}
+                {s.client ? ` · ${s.client}` : ""}
+              </span>
+              <button
+                className="link bad"
+                onClick={() =>
+                  void run(async () => {
+                    await api().deleteSession(s.id);
+                    setSessions((x) => x?.filter((r) => r.id !== s.id));
+                  })
+                }
+              >
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="row">
+          <button className="btn" onClick={() => void api().openBriefs()}>
+            Open briefs folder
+          </button>
+          <button className="btn" onClick={() => void api().openLog()}>
+            Open log
+          </button>
+        </div>
+      </details>
+    </main>
+  );
+}

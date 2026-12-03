@@ -1,0 +1,64 @@
+// One preload for every window. Each window uses only its part of the API.
+import { contextBridge, ipcRenderer } from "electron";
+
+const on = <T>(channel: string, cb: (v: T) => void) => {
+  const h = (_e: unknown, v: T) => cb(v);
+  ipcRenderer.on(channel, h);
+  return () => {
+    ipcRenderer.removeListener(channel, h);
+  };
+};
+
+contextBridge.exposeInMainWorld("jtba", {
+  // Ask-next panel (PanelBridge)
+  subscribe(cb: (state: unknown) => void) {
+    const off = on("jtba:state", cb);
+    ipcRenderer.send("jtba:ready");
+    return off;
+  },
+  send(action: unknown) {
+    ipcRenderer.send("jtba:action", action);
+  },
+  // Brief window
+  onBrief(cb: (brief: unknown) => void) {
+    const off = on("jtba:brief", cb);
+    ipcRenderer.send("jtba:brief-ready");
+    return off;
+  },
+  copy: (text: string) => ipcRenderer.invoke("jtba:copy", text),
+
+  // Capture window
+  captureConfig: () => ipcRenderer.invoke("jtba:capture-config"),
+  audio(channel: "mic" | "system", samples: Float32Array) {
+    ipcRenderer.send("jtba:audio", channel, samples);
+  },
+  captureStatus(channel: "mic" | "system", state: string) {
+    ipcRenderer.send("jtba:capture-status", channel, state);
+  },
+  simulationEnded() {
+    ipcRenderer.send("jtba:simulation-ended");
+  },
+  onCapturePaused: (cb: (paused: boolean) => void) => on("jtba:capture-paused", cb),
+
+  // Control window
+  status: () => ipcRenderer.invoke("jtba:status"),
+  onStatus: (cb: (s: unknown) => void) => on("jtba:status", cb),
+  onError: (cb: (msg: string) => void) => on("jtba:error", cb),
+  templates: () => ipcRenderer.invoke("jtba:templates"),
+  getSettings: () => ipcRenderer.invoke("jtba:get-settings"),
+  setSettings: (patch: unknown) => ipcRenderer.invoke("jtba:set-settings", patch),
+  setApiKey: (key: string) => ipcRenderer.invoke("jtba:set-api-key", key),
+  clearApiKey: () => ipcRenderer.invoke("jtba:clear-api-key"),
+  downloadModel: (id: string) => ipcRenderer.invoke("jtba:download-model", id),
+  cancelDownload: () => ipcRenderer.invoke("jtba:cancel-download"),
+  chooseWhisperServer: () => ipcRenderer.invoke("jtba:choose-whisper-server"),
+  testWhisper: () => ipcRenderer.invoke("jtba:test-whisper"),
+  start: (opts: unknown) => ipcRenderer.invoke("jtba:start", opts),
+  chooseRecording: () => ipcRenderer.invoke("jtba:choose-recording"),
+  end: () => ipcRenderer.invoke("jtba:end"),
+  sessions: () => ipcRenderer.invoke("jtba:sessions"),
+  deleteSession: (id: string) => ipcRenderer.invoke("jtba:delete-session", id),
+  openBriefs: () => ipcRenderer.invoke("jtba:open-briefs"),
+  openLog: () => ipcRenderer.invoke("jtba:open-log"),
+  openPrivacy: (which: "microphone" | "screen") => ipcRenderer.invoke("jtba:open-privacy", which),
+});

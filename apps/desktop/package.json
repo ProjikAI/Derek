@@ -1,0 +1,62 @@
+{
+  "name": "just-the-ba",
+  "productName": "Just the BA",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Shows one well-timed question to ask next during a discovery call, and writes the brief afterwards.",
+  "license": "MIT",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "tsup && vite build",
+    "start": "npm run build && electron .",
+    "dev": "npm run build && electron . --dev",
+    "package": "npm run build && electron-builder --mac --dir",
+    "package:zip": "npm run build && electron-builder --mac zip",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@just-the-ba/engine": "0.1.0",
+    "@just-the-ba/panel": "0.1.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "43.9.0",
+    "electron-builder": "^26.0.12",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  },
+  "build": {
+    "appId": "com.justtheba.desktop",
+    "productName": "Just the BA",
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dir"
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Just the BA transcribes your side of the meeting on this Mac.",
+        "NSAudioCaptureUsageDescription": "Just the BA transcribes the other side of the call on this Mac.",
+        "NSScreenCaptureUsageDescription": "Just the BA captures the call's audio (not your screen) to transcribe it on this Mac."
+      }
+    },
+    "electronVersion": "43.9.0"
+  },
+  "author": "David Baxter"
+}
