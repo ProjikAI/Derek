@@ -84,3 +84,5 @@ progress { flex: 1; height: 8px; accent-color: var(--qp-accent); }
 
 .sessions { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .sessions li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--qp-border); }
+.top { display: flex; align-items: center; gap: 12px; }
+.avatar { width: 44px; height: 44px; flex: none; }

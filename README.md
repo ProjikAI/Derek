@@ -1,8 +1,8 @@
-# Just the BA — Live Meeting Question Prompter
+# Derek — Live Meeting Question Prompter
 
 During a discovery call, shows **one** well-timed question to ask next. After the call, writes a discovery brief and a follow-up email.
 
-It is a small Mac app. It listens to your microphone and to the call's audio, and transcribes both on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Claude reads the transcript and suggests questions. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than an Anthropic API key.
+Derek is a small Mac app (this repo is Just-the-BA). It listens to your microphone and to the call's audio, and transcribes both on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Claude reads the transcript and suggests questions. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than an Anthropic API key.
 
 | Path | What it is |
 |---|---|
@@ -19,8 +19,8 @@ You need macOS 14.2 or later, Node 20 or later, and Homebrew.
 brew install whisper-cpp           # the local speech-to-text server (whisper-server)
 git clone <this repo> Just-the-BA && cd Just-the-BA
 npm install
-npm run package:mac                # builds "Just the BA.app"
-open apps/desktop/release/mac-arm64  # drag "Just the BA" into Applications, then open it
+npm run package:mac                # builds "Derek.app"
+open apps/desktop/release/mac-arm64  # drag "Derek" into Applications, then open it
 ```
 
 (On an Intel Mac the folder is `release/mac`.)
@@ -33,7 +33,9 @@ Then, in the app:
 
 To try it without a meeting, click **Try with a recording…** and choose an audio file of a conversation. It plays as the other side of the call.
 
-To run from source instead of building the app, use `npm run app`. macOS then gives the permissions to your terminal app (Terminal, iTerm, VS Code), not to "Just the BA".
+To run from source instead of building the app, use `npm run app`. macOS then gives the permissions to your terminal app (Terminal, iTerm, VS Code), not to "Derek".
+
+If you used the app before it was renamed, Derek moves your settings and downloaded model across on first launch. Re-enter your Claude API key and allow the Microphone and Screen & System Audio Recording permissions again for **Derek** (macOS ties both to the app's name). You can then remove the old "Just the BA" app and its entries in those permission lists.
 
 ### During a meeting
 
@@ -49,7 +51,7 @@ The ask-next panel floats at the top right, above other windows, and is hidden f
 | ⌃⌥M | Mark this moment |
 | ⌃⌥Space | Pause or resume (nothing is transcribed while paused) |
 
-When the meeting ends, the brief and draft email open in a window and are saved to `~/Documents/Just the BA`.
+When the meeting ends, the brief and draft email open in a window and are saved to `~/Documents/Derek`.
 
 Use headphones if you can. On speakers, your mic also hears the other side; the app removes those echoes, but headphones are cleaner.
 
@@ -82,7 +84,7 @@ npm run replay -- rate .replay/<run>.json
 npm run replay -- report .replay/*.json
 ```
 
-Inputs: plain `Name: text` lines, Zoom or Teams `.vtt`, or JSON/JSONL. Turn on **Save transcripts for the replay harness** in the app's settings to replay your own meetings; the files are in `~/Library/Application Support/Just the BA/recordings`. Use `--me "<name>"` if the tool guesses the wrong speaker, `--in-person` for one shared mic, `--prep <file>` for a prep pack and `--brief` to write the brief.
+Inputs: plain `Name: text` lines, Zoom or Teams `.vtt`, or JSON/JSONL. Turn on **Save transcripts for the replay harness** in the app's settings to replay your own meetings; the files are in `~/Library/Application Support/Derek/recordings`. Use `--me "<name>"` if the tool guesses the wrong speaker, `--in-person` for one shared mic, `--prep <file>` for a prep pack and `--brief` to write the brief.
 
 The exit bar from the spec is **more than 50% useful and no more than 10% wrong**. `report` says whether the rated runs pass.
 
@@ -135,7 +137,7 @@ Engine, panel and audio unit tests. Two more need extra tools:
 
 ```bash
 # Real whisper-server on synthetic speech (needs espeak-ng):
-WHISPER_SERVER_BIN=$(which whisper-server) WHISPER_MODEL="$HOME/Library/Application Support/Just the BA/models/ggml-base.en.bin" \
+WHISPER_SERVER_BIN=$(which whisper-server) WHISPER_MODEL="$HOME/Library/Application Support/Derek/models/ggml-base.en.bin" \
   npm test -w just-the-ba
 
 # The whole app on Linux under Xvfb: a fake mic, a spoken call, Whisper, the engine and the brief:

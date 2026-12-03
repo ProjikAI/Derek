@@ -1,4 +1,4 @@
-// Just the BA: Electron main process.
+// Derek: Electron main process.
 //
 // Pipeline: capture window (mic + the call's system audio, 16 kHz) -> IPC -> LiveTranscriber
 // (segments speech, sends each utterance to a local whisper-server) -> QuestionEngine ->
@@ -43,6 +43,7 @@ import {
   hasSavedApiKey,
   loadCipher,
   loadSettings,
+  migrateFromOldName,
   saveSettings,
   setApiKey,
   userFile,
@@ -61,6 +62,7 @@ if (process.env.JTBA_FAKE_MIC_WAV) {
   app.commandLine.appendSwitch("use-file-for-fake-audio-capture", process.env.JTBA_FAKE_MIC_WAV);
 }
 if (process.env.JTBA_USER_DATA) app.setPath("userData", process.env.JTBA_USER_DATA);
+else migrateFromOldName();
 
 // ---------------------------------------------------------------- logging
 
@@ -248,7 +250,7 @@ function createControlWindow(): BrowserWindow {
     height: 820,
     minWidth: 460,
     minHeight: 520,
-    title: "Just the BA",
+    title: "Derek",
     show: false,
     backgroundColor: "#17171a",
     webPreferences: baseWebPreferences(),
@@ -728,6 +730,10 @@ if (!gotLock) {
       { useSystemPicker: false },
     );
     electronSession.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === "media" || permission === "clipboard-sanitized-write"));
+
+    // From source, the Dock would show Electron's icon; the packaged app has Derek's already.
+    const icon = path.join(__dirname, "icon.png");
+    if (isMac && app.dock && existsSync(icon)) app.dock.setIcon(icon);
 
     registerIpc();
     control = createControlWindow();

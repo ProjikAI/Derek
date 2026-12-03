@@ -1,13 +1,13 @@
 {
   "name": "just-the-ba",
-  "productName": "Just the BA",
+  "productName": "Derek",
   "version": "0.2.0",
   "private": true,
-  "description": "Shows one well-timed question to ask next during a discovery call, and writes the brief afterwards.",
+  "description": "Derek sits in on your discovery calls and shows one well-timed question to ask next, then writes the brief.",
   "license": "MIT",
   "main": "dist/main.cjs",
   "scripts": {
-    "build": "tsup && vite build",
+    "build": "tsup && vite build && cp build/icon.png dist/icon.png",
     "start": "npm run build && electron .",
     "dev": "npm run build && electron . --dev",
     "package": "npm run build && electron-builder --mac --dir",
@@ -34,14 +34,15 @@
     "zod": "^4.6.7"
   },
   "build": {
-    "appId": "com.justtheba.desktop",
-    "productName": "Just the BA",
+    "appId": "com.derek.desktop",
+    "productName": "Derek",
     "files": [
       "dist/**/*",
       "package.json"
     ],
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "mac": {
       "category": "public.app-category.productivity",
@@ -51,10 +52,11 @@
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Just the BA transcribes your side of the meeting on this Mac.",
-        "NSAudioCaptureUsageDescription": "Just the BA transcribes the other side of the call on this Mac.",
-        "NSScreenCaptureUsageDescription": "Just the BA captures the call's audio (not your screen) to transcribe it on this Mac."
-      }
+        "NSMicrophoneUsageDescription": "Derek transcribes your side of the meeting on this Mac.",
+        "NSAudioCaptureUsageDescription": "Derek transcribes the other side of the call on this Mac.",
+        "NSScreenCaptureUsageDescription": "Derek captures the call's audio (not your screen) to transcribe it on this Mac."
+      },
+      "icon": "build/icon.png"
     },
     "electronVersion": "43.9.0"
   },

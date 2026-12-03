@@ -1,5 +1,5 @@
 import { app, safeStorage } from "electron";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AesGcmCipher } from "@just-the-ba/engine/node";
 import type { WhisperModelId } from "./whisper.js";
@@ -79,7 +79,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
 }
 
 export function exportDir(s: Settings): string {
-  return s.exportDir || path.join(app.getPath("documents"), "Just the BA");
+  return s.exportDir || path.join(app.getPath("documents"), "Derek");
 }
 
 // ---- Secrets, sealed by safeStorage (the macOS Keychain). Read lazily: the first read can
@@ -92,7 +92,13 @@ function sealed(name: string): string {
 function readSealed(name: string): string | undefined {
   const f = sealed(name);
   if (!existsSync(f)) return undefined;
-  return safeStorage.decryptString(readFileSync(f));
+  try {
+    return safeStorage.decryptString(readFileSync(f));
+  } catch {
+    // Sealed under another Keychain item (e.g. before the app was renamed): unreadable, so drop it.
+    rmSync(f, { force: true });
+    return undefined;
+  }
 }
 
 function writeSealed(name: string, value: string): void {
@@ -103,6 +109,28 @@ function writeSealed(name: string, value: string): void {
 
 export function hasSavedApiKey(): boolean {
   return existsSync(sealed("anthropic.key"));
+}
+
+/**
+ * The app was called "Just the BA" before it was renamed Derek. Carry over what still works
+ * under the new name: settings, downloaded models and replay recordings. Keychain-sealed files
+ * (the API key, the records key) and the meetings encrypted with them cannot move, because the
+ * Keychain item is per app name.
+ */
+export function migrateFromOldName(): void {
+  try {
+    const appData = app.getPath("appData");
+    const oldDir = path.join(appData, "Just the BA");
+    const newDir = app.getPath("userData");
+    if (!existsSync(oldDir) || existsSync(path.join(newDir, "settings.json")) || existsSync(path.join(newDir, "models"))) return;
+    mkdirSync(newDir, { recursive: true });
+    for (const name of ["settings.json", "models", "recordings"]) {
+      const from = path.join(oldDir, name);
+      if (existsSync(from)) renameSync(from, path.join(newDir, name));
+    }
+  } catch {
+    // best effort
+  }
 }
 
 export function getApiKey(): string | undefined {

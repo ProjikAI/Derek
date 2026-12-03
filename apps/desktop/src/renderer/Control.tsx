@@ -88,8 +88,11 @@ export function Control() {
   return (
     <main className="control">
       <header className="top">
-        <h1>Just the BA</h1>
-        <p className="muted">One good question at a time, then the brief.</p>
+        <img className="avatar" src="./derek.png" alt="" width={44} height={44} />
+        <div>
+          <h1>Derek</h1>
+          <p className="muted">One good question at a time, then the brief.</p>
+        </div>
       </header>
 
       {error && (
@@ -114,7 +117,7 @@ export function Control() {
           <Meter label={live.simulate ? `Call (${live.simulate})` : "Call"} level={st.stats?.level.system ?? 0} state={st.capture.system} />
           {st.capture.system !== "on" && st.capture.system !== "starting" && isMac && (
             <p className="hint">
-              No call audio. Allow Just the BA under <b>Screen &amp; System Audio Recording</b>, then start again.{" "}
+              No call audio. Allow Derek under <b>Screen &amp; System Audio Recording</b>, then start again.{" "}
               <button className="link" onClick={() => void api().openPrivacy("screen")}>
                 Open settings
               </button>
@@ -296,7 +299,7 @@ export function Control() {
             <div className="check-body">
               <div className="check-title">Permissions</div>
               <p className="muted small">
-                macOS asks the first time you start a meeting. If you said no, allow <b>Just the BA</b> under Microphone and under Screen &amp; System Audio Recording, then quit and reopen the app.
+                macOS asks the first time you start a meeting. If you said no, allow <b>Derek</b> under Microphone and under Screen &amp; System Audio Recording, then quit and reopen the app.
               </p>
               <div className="row">
                 <button className="btn" onClick={() => void api().openPrivacy("microphone")}>
