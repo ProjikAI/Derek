@@ -264,9 +264,11 @@ describe("stores", () => {
     s.put("session", "a", "a", "me", { id: "a", client: "Acme" });
     s.put("suggestion", "1", "a", "me", { text: "Who signs this off?", state: "pinned" });
     s.put("suggestion", "2", "a", "me", { text: "What is the budget?", state: "asked", answered: true });
+    s.put("suggestion", "3", "a", "me", { text: "Who uses it?", state: "expired", shownAt: 5 });
+    s.put("suggestion", "4", "a", "me", { text: "Never shown?", state: "expired" });
     const c = await carriedOverQuestions(s, "acme", "b");
     expect(c.open).toEqual(["Who signs this off?"]);
-    expect(c.asked).toEqual(["What is the budget?"]);
+    expect(c.asked).toEqual(["What is the budget?", "Who uses it?"]);
   });
 });
 

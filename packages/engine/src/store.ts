@@ -123,9 +123,10 @@ export async function carriedOverQuestions(
   const open: string[] = [];
   const asked: string[] = [];
   for (const s of sessions) {
-    const sugg = await store.list<{ text: string; state: string; answered?: boolean }>("suggestion", s.id);
+    const sugg = await store.list<{ text: string; state: string; answered?: boolean; shownAt?: number }>("suggestion", s.id);
     for (const q of sugg) {
-      if (q.state === "asked" || q.state === "dismissed" || q.state === "shown") asked.push(q.text);
+      // A question shown and left alone ends as "expired": it was still seen, so never repeat it.
+      if (q.state === "asked" || q.state === "dismissed" || q.state === "shown" || q.shownAt) asked.push(q.text);
       if ((q.state === "pinned" || q.state === "asked") && !q.answered) open.push(q.text);
     }
   }
