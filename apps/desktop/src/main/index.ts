@@ -35,7 +35,7 @@ import {
   type Session,
   type TranscriptEvent,
 } from "@just-the-ba/engine";
-import { AnthropicBriefWriter, AnthropicExtractor, AnthropicQuestioner } from "@just-the-ba/engine/anthropic";
+import { AnthropicBriefWriter, AnthropicExtractor, AnthropicQuestioner, AnthropicRequirements } from "@just-the-ba/engine/anthropic";
 import { FileStore } from "@just-the-ba/engine/node";
 import { LiveTranscriber, type TranscriberStats } from "../audio/transcriber.js";
 import {
@@ -336,6 +336,7 @@ function buildModels(s: Settings, localOnly: boolean) {
     extractor: new AnthropicExtractor({ client, model: s.models.fast }),
     questioner: new AnthropicQuestioner({ client, model: s.models.slow }),
     briefWriter: new AnthropicBriefWriter({ client, model: s.models.brief }),
+    requirements: new AnthropicRequirements({ client, model: s.models.slow }),
   };
 }
 

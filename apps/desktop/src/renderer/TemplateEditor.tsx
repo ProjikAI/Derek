@@ -100,6 +100,16 @@ export function TemplateEditor({ initial, isNew, source, onSave, onCancel }: Pro
           Guidance for Claude <span className="muted">(one per line: vocabulary, what to probe, what to avoid)</span>
           <textarea rows={4} value={hints} placeholder={"Use their terms: NAV, unit registry, custodian.\nAsk who carries each regulatory obligation."} onChange={(e) => setHints(e.target.value)} />
         </label>
+        <label className="field">
+          Documents attached before a meeting are
+          <select
+            value={t.documents ?? "facts"}
+            onChange={(e) => setT({ ...t, documents: e.target.value === "requirements" ? "requirements" : undefined })}
+          >
+            <option value="facts">Background: what they say counts as already known (e.g. a client's brief)</option>
+            <option value="requirements">A checklist: each requirement becomes something to cover (e.g. a position description)</option>
+          </select>
+        </label>
       </section>
 
       <div className="section-head">

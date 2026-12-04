@@ -1,14 +1,16 @@
 import { buildBrief } from "./brief.js";
 import { systemClock, type Clock } from "./clock.js";
 import { admit, DEFAULT_GATE, wasAsked, type GateConfig } from "./gate.js";
-import { HeuristicBriefWriter, HeuristicExtractor, HeuristicQuestioner } from "./heuristic.js";
+import { HeuristicBriefWriter, HeuristicExtractor, HeuristicQuestioner, HeuristicRequirements } from "./heuristic.js";
 import { DiscoveryMap, type DimensionCoverage } from "./map.js";
-import { totalScore, type BriefModel, type ExtractionModel, type QuestionCandidate, type QuestionModel } from "./models.js";
+import { totalScore, type BriefModel, type ExtractionModel, type QuestionCandidate, type QuestionModel, type RequirementsModel } from "./models.js";
+import { slugify } from "./templates.js";
 import type { RecordKind, SessionStore } from "./store.js";
 import { median, truncateWords, uid } from "./text.js";
 import { TurnAssembler, type TranscriptEvent } from "./turns.js";
 import type {
   Brief,
+  Dimension,
   GapSignal,
   MapSlot,
   Moment,
@@ -16,6 +18,7 @@ import type {
   PrepItem,
   Segment,
   Session,
+  SlotDef,
   Suggestion,
   SuggestionOrigin,
   Template,
@@ -26,6 +29,8 @@ export interface EngineModels {
   extractor: ExtractionModel;
   questioner: QuestionModel;
   briefWriter?: BriefModel;
+  /** Turns a document into things to find out, for templates whose documents are requirements. */
+  requirements?: RequirementsModel;
 }
 
 export interface EngineOptions {
@@ -172,7 +177,8 @@ export class QuestionEngine {
 
   constructor(opts: EngineOptions) {
     this.session = opts.session;
-    this.template = opts.template;
+    // A copy: requirements read from documents add an area to this meeting only.
+    this.template = structuredClone(opts.template);
     this.clock = opts.clock ?? systemClock;
     this.cfg = { ...DEFAULT_GATE, ...opts.gate };
     this.store = opts.store;
@@ -186,11 +192,13 @@ export class QuestionEngine {
       extractor: opts.fallbackModels?.extractor ?? new HeuristicExtractor(),
       questioner: opts.fallbackModels?.questioner ?? new HeuristicQuestioner(),
       briefWriter: opts.fallbackModels?.briefWriter ?? new HeuristicBriefWriter(),
+      requirements: opts.fallbackModels?.requirements ?? new HeuristicRequirements(),
     };
     this.models = {
       extractor: opts.models?.extractor ?? this.fallback.extractor,
       questioner: opts.models?.questioner ?? this.fallback.questioner,
       briefWriter: opts.models?.briefWriter ?? this.fallback.briefWriter,
+      requirements: opts.models?.requirements ?? this.fallback.requirements,
     };
     this.map = new DiscoveryMap(this.template, this.session.id, this.session.owner);
     this.assembler = new TurnAssembler(
@@ -233,7 +241,13 @@ export class QuestionEngine {
    * Runs the fast-loop model over each prep item as if the client had said it.
    */
   async prepare(): Promise<void> {
-    const chunks = this.prep.flatMap((item) => prepChunks(item.text).map((text) => ({ item, text })));
+    const asRequirements = this.template.documents === "requirements";
+    if (asRequirements) {
+      for (const item of this.prep.filter((p) => p.kind === "document")) await this.addRequirements(item);
+    }
+    const chunks = this.prep
+      .filter((item) => !(asRequirements && item.kind === "document"))
+      .flatMap((item) => prepChunks(item.text).map((text) => ({ item, text })));
     let next = 0;
     const work = async () => {
       while (next < chunks.length && !this.ended) {
@@ -252,6 +266,42 @@ export class QuestionEngine {
     };
     await Promise.all([work(), work(), work()]);
     for (const s of this.map.all()) if (s.fromPrep) this.persistSlot(s);
+    this.emit();
+  }
+
+  /** Read a document such as a position description into a new area of things to find out. */
+  private async addRequirements(item: PrepItem): Promise<void> {
+    const input = { template: this.template, name: item.name, text: item.text, max: 12 };
+    let reqs: SlotDef[] = [];
+    try {
+      reqs = await this.models.requirements!.extract(input);
+    } catch (err) {
+      this.event("model_error", { model: this.models.requirements!.name, error: String(err) });
+      this.log("reading requirements failed; using the offline reader", err);
+      reqs = await this.fallback.requirements!.extract(input).catch(() => []);
+    }
+    if (!reqs.length || this.ended) return;
+    const base = slugify(`req ${(item.name ?? "document").replace(/\.[a-z0-9]+$/i, "")}`) || "req";
+    let id = base;
+    for (let n = 2; this.template.dimensions.some((d) => d.id === id); n++) id = `${base}_${n}`;
+    const used = new Set<string>();
+    const slots = reqs.map((r, i) => {
+      let key = slugify(r.label).slice(0, 40) || `req_${i + 1}`;
+      while (used.has(key)) key = `${key}_${i + 1}`;
+      used.add(key);
+      return { ...r, key };
+    });
+    const dim: Dimension = {
+      id,
+      name: `From ${(item.name ?? "the document").replace(/\.[a-z0-9]+$/i, "")}`,
+      mustKnow: "Evidence from their own experience for each requirement in the document",
+      exampleQuestion: slots[0]?.question ?? "Can you give me an example of that from your own work?",
+      weight: 5,
+      slots,
+    };
+    this.template.dimensions.unshift(dim);
+    this.map.addDimension(dim);
+    this.log("requirements read", { item: item.name, count: slots.length });
     this.emit();
   }
 
@@ -353,6 +403,8 @@ export class QuestionEngine {
       participants: [...this.participants.values()],
       generatedAt: this.clock.now(),
       templateName: this.template.name,
+      template: this.template,
+      map: this.map.snapshot(),
     });
     this.persist("brief", this.session.id, brief);
     return brief;

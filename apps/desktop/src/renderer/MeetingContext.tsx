@@ -8,10 +8,12 @@ interface Props {
   setDocs(docs: ContextDoc[]): void;
   usePrevious: boolean;
   setUsePrevious(v: boolean): void;
+  /** The template treats documents as requirements to cover (e.g. a position description). */
+  requirements: boolean;
 }
 
 /** What Derek reads before the meeting: earlier meetings with this client, and attached documents. */
-export function MeetingContext({ client, localOnly, docs, setDocs, usePrevious, setUsePrevious }: Props) {
+export function MeetingContext({ client, localOnly, docs, setDocs, usePrevious, setUsePrevious, requirements }: Props) {
   const [history, setHistory] = useState<ClientHistory>();
   const [pasting, setPasting] = useState(false);
   const [pasteName, setPasteName] = useState("");
@@ -105,9 +107,10 @@ export function MeetingContext({ client, localOnly, docs, setDocs, usePrevious, 
         </div>
       )}
       <p className="muted small">
-        A client's brief, an RFP, an email thread: PDF, Word or text. Derek reads it at the start, so it asks about what the document leaves open
-        instead of what it already says.
-        {localOnly ? " This client is local-only, so documents are read on this Mac with the offline rules." : " Documents go to Claude with the meeting."}
+        {requirements
+          ? "Attach the position description (PDF, Word or text). Derek turns its requirements into a checklist, and makes sure you get an example for each before the interview ends. Put the candidate's name in Client to link later interviews."
+          : "A client's brief, an RFP, an email thread: PDF, Word or text. Derek reads it at the start, so it asks about what the document leaves open instead of what it already says."}
+        {localOnly ? " This name is local-only, so documents are read on this Mac with the offline rules." : " Documents go to Claude with the meeting."}
       </p>
     </div>
   );

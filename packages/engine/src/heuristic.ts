@@ -1,5 +1,5 @@
 import { allSlots } from "./templates.js";
-import { sentenceAround, truncateWords, wordCount } from "./text.js";
+import { contentWords, sentenceAround, truncateWords, wordCount } from "./text.js";
 import { checkStyle } from "./style.js";
 import type {
   BriefContent,
@@ -12,8 +12,10 @@ import type {
   QuestionCandidate,
   QuestionInput,
   QuestionModel,
+  RequirementsInput,
+  RequirementsModel,
 } from "./models.js";
-import type { GapSignal, QuestionType, Template } from "./types.js";
+import type { GapSignal, QuestionType, SlotDef, Template } from "./types.js";
 
 /**
  * Offline models built from rules. They need no network, so they run the tests, the browser
@@ -274,15 +276,18 @@ export class HeuristicBriefWriter implements BriefModel {
       .filter((m) => m.status === "answered" && m.summary)
       .map((m) => ({ fact: `${label(input.template, m.dimensionId, m.key)}: ${m.summary}`, segments: m.evidence.slice(0, 3) }));
     const open = input.map.filter((m) => m.status !== "answered");
+    // Outside scoping calls (e.g. an interview) the person in the meeting answers everything.
+    const scopingRoles = input.template.dimensions.some((d) => d.id === "commercials" || d.id === "people");
+    const who = (dimensionId: string) => (scopingRoles ? whoFor(dimensionId) : "Them");
     const openQuestions = [
       ...input.suggestions
         .filter((s) => (s.state === "pinned" || s.state === "asked") && !s.answered)
-        .map((s) => ({ question: s.text, whoShouldAnswer: whoFor(s.dimensionId) })),
+        .map((s) => ({ question: s.text, whoShouldAnswer: who(s.dimensionId) })),
       ...open
         .slice(0, 8)
         .map((m) => {
           const def = input.template.dimensions.find((d) => d.id === m.dimensionId)?.slots.find((x) => x.key === m.key);
-          return def?.question ? { question: def.question, whoShouldAnswer: whoFor(m.dimensionId) } : undefined;
+          return def?.question ? { question: def.question, whoShouldAnswer: who(m.dimensionId) } : undefined;
         })
         .filter((x): x is { question: string; whoShouldAnswer: string } => !!x),
     ].filter((q, i, arr) => arr.findIndex((x) => x.question === q.question) === i);
@@ -293,14 +298,36 @@ export class HeuristicBriefWriter implements BriefModel {
     const risks = [
       ...input.map.filter((m) => m.status === "contradicted").map((m) => `Conflicting statements about ${label(input.template, m.dimensionId, m.key).toLowerCase()}.`),
       ...input.signals.filter((s) => s.type === "unsourced_constraint").map((s) => `Constraint with no stated source: "${s.quote}".`),
-      ...(input.map.find((m) => m.dimensionId === "people" && m.key === "decision_maker")?.status !== "answered" ? ["Decision-maker not identified."] : []),
-      ...(input.map.find((m) => m.dimensionId === "commercials" && m.key === "budget")?.status !== "answered" ? ["No budget range stated."] : []),
+      ...missing(input.map, "people", "decision_maker", "Decision-maker not identified."),
+      ...missing(input.map, "commercials", "budget", "No budget range stated."),
     ];
     const answeredDims = new Set(input.map.filter((m) => m.status === "answered").map((m) => m.dimensionId));
-    const engagementShape =
-      answeredDims.has("problem") && answeredDims.has("scope")
+    const scoping = input.template.dimensions.some((d) => d.id === "problem") && input.template.dimensions.some((d) => d.id === "scope");
+    const uncovered = input.template.dimensions
+      .filter((d) => d.weight >= 4)
+      .flatMap((d) => d.slots.filter((s) => input.map.find((m) => m.dimensionId === d.id && m.key === s.key)?.status !== "answered").map((s) => s.label));
+    const engagementShape = !scoping
+      ? uncovered.length
+        ? `Still to cover: ${uncovered.slice(0, 8).join("; ")}.`
+        : "Every important area was covered."
+      : answeredDims.has("problem") && answeredDims.has("scope")
         ? "A short paid discovery sprint to close the open questions, followed by a fixed-scope first phase."
         : "A paid discovery sprint first: the problem and scope are not yet pinned down enough to price a build.";
+    const them1 = input.participants.find((p) => !p.isMe && p.label !== "Them");
+    if (input.template.brief?.followUp === "thanks") {
+      return {
+        problemInTheirWords: { quote: painSeg?.text || "Not stated.", segment: painSeg?.seq },
+        confirmedFacts,
+        openQuestions,
+        assumptions,
+        risks,
+        engagementShape,
+        followUpEmail: {
+          subject: `Thank you: ${input.session.title}`,
+          body: `Hi${them1 ? ` ${them1.label}` : ""},\n\nThank you for your time today. We'll be in touch about next steps soon.\n`,
+        },
+      };
+    }
     const body = [
       `Hi${input.participants.find((p) => !p.isMe && p.label !== "Them") ? ` ${input.participants.find((p) => !p.isMe)!.label}` : ""},`,
       "",
@@ -341,4 +368,68 @@ function whoFor(dimensionId: string): string {
     default:
       return "Sponsor";
   }
+}
+
+// ---------- requirements from a document (e.g. a position description) ----------
+
+const REQ_HEADING = /(requirement|criteria|essential|desirable|skills|experience|qualification|capabilit|competenc|about you|you will have|you have|what you.?ll bring|who you are|knowledge)/i;
+const OTHER_HEADING = /(benefit|perks|about us|our company|who we are|salary|package|how to apply|equal opportunit|diversity|location|hours)/i;
+const BULLET = /^\s*(?:[-*\u2022\u25aa\u25cf\u2013\u2023\u25e6]|\d{1,2}[.)]|[a-z][.)])\s+/i;
+
+/**
+ * Offline: the bullet points under requirement-like headings ("Essential criteria", "About you"),
+ * or every bullet if there are no such headings.
+ */
+export class HeuristicRequirements implements RequirementsModel {
+  readonly name = "heuristic-requirements";
+
+  async extract(input: RequirementsInput): Promise<SlotDef[]> {
+    const lines = input.text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    const inSection: string[] = [];
+    const allBullets: string[] = [];
+    let section: "req" | "other" | "none" = "none";
+    for (const line of lines) {
+      const isBullet = BULLET.test(line);
+      if (!isBullet && line.length < 70 && !/[.;]$/.test(line)) {
+        section = REQ_HEADING.test(line) ? "req" : OTHER_HEADING.test(line) ? "other" : section === "req" ? "none" : section;
+        continue;
+      }
+      if (!isBullet) continue;
+      const item = line.replace(BULLET, "").replace(/[.;,]$/, "").trim();
+      if (item.length < 8) continue;
+      allBullets.push(item);
+      if (section === "req") inSection.push(item);
+    }
+    const items = inSection.length >= 3 ? inSection : allBullets;
+    const out: SlotDef[] = [];
+    const seen = new Set<string>();
+    for (const item of items) {
+      const label = truncateWords(item, 14).replace(/[.…]+$/, "");
+      const cues = [...new Set(contentWords(label))].filter((w) => w.length >= 3 && !/^\d/.test(w)).slice(0, 5);
+      const k = cues.join(" ");
+      if (!cues.length || seen.has(k)) continue;
+      seen.add(k);
+      out.push({
+        key: "",
+        label: label.charAt(0).toUpperCase() + label.slice(1),
+        hint: "A specific example from their own experience: what they did, how, and the result",
+        question: /^(\d|at least|minimum)/i.test(label)
+          ? `How does your background match this: ${lowerFirst(label)}?`
+          : `Can you give me an example of ${lowerFirst(label).replace(/^(demonstrated|proven|strong|excellent|good) /i, "")}?`,
+        cues,
+      });
+      if (out.length >= input.max) break;
+    }
+    return out;
+  }
+}
+
+function lowerFirst(s: string): string {
+  return /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+}
+
+/** A risk line when a template has this slot and it went unanswered; nothing for templates without it. */
+function missing(map: BriefInput["map"], dimensionId: string, key: string, risk: string): string[] {
+  const slot = map.find((m) => m.dimensionId === dimensionId && m.key === key);
+  return slot && slot.status !== "answered" ? [risk] : [];
 }

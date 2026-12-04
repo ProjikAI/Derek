@@ -1,0 +1,20 @@
+# Fictional job interview for the Senior Business Analyst role in fixtures/documents/senior-ba-position.txt.
+# Format: [mm:ss] Speaker: text. "Me" is the interviewer.
+[00:00] Me: Thanks for coming in, Sam. To start, what does your current role involve?
+[00:06] Sam: I'm a business analyst at a bank. I work on the mobile app team, mostly writing user stories and acceptance criteria for the payments features.
+[00:18] Me: And what made you apply for this role?
+[00:22] Sam: I want to move into insurance, and the claims portal sounds like a big piece of work. I'm also ready for a senior role.
+[00:33] Me: Tell me about a piece of work you're proud of.
+[00:37] Sam: We rebuilt the payee setup flow. We cut drop-off a lot and the team delivered it on time.
+[00:47] Me: What was your part in that?
+[00:50] Sam: I ran the discovery, mapped the current process, and wrote most of the stories. We had a team of eight.
+[01:03] Me: How did you map the process?
+[01:07] Sam: In BPMN, current state first, then the future state with the product owner.
+[01:16] Me: Tell me about a time you disagreed with someone at work.
+[01:21] Sam: The risk team wanted an extra verification step. I set up a workshop with them and product, and we agreed to test it with a small group first.
+[01:35] Me: What's your notice period?
+[01:38] Sam: Four weeks.
+[01:41] Me: And what kind of team do you do your best work in?
+[01:45] Sam: Agile teams where the analyst sits with the engineers. That's how we work now, in two week sprints.
+[01:56] Me: Do you have any questions for us?
+[02:00] Sam: Yes, what would success look like in the first six months?

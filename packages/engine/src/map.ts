@@ -54,6 +54,24 @@ export class DiscoveryMap {
     for (const s of initial) this.slots.set(key(s.dimensionId, s.key), { ...s });
   }
 
+  /** Add slots for an area added after the meeting started (requirements read from a document). */
+  addDimension(d: Dimension): void {
+    for (const s of d.slots) {
+      if (this.slots.has(key(d.id, s.key))) continue;
+      this.slots.set(key(d.id, s.key), {
+        sessionId: this.sessionId,
+        owner: this.owner,
+        dimensionId: d.id,
+        key: s.key,
+        status: "untouched",
+        summary: "",
+        confidence: 0,
+        evidence: [],
+        updatedAt: 0,
+      });
+    }
+  }
+
   get(dimensionId: string, slotKey: string): MapSlot | undefined {
     return this.slots.get(key(dimensionId, slotKey));
   }

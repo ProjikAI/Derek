@@ -133,3 +133,6 @@ progress { flex: 1; height: 8px; accent-color: var(--qp-accent); }
 .doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .paste { display: flex; flex-direction: column; gap: 6px; }
 .bad-text { color: var(--bad, #c0392b); }
+
+.setup > summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.setup-summary { display: inline-flex; align-items: center; gap: 6px; }

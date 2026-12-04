@@ -194,7 +194,15 @@ export function Control() {
               ))}
             </select>
           </label>
-          <MeetingContext client={client} localOnly={localOnly} docs={docs} setDocs={setDocs} usePrevious={usePrevious} setUsePrevious={setUsePrevious} />
+          <MeetingContext
+            client={client}
+            localOnly={localOnly}
+            docs={docs}
+            setDocs={setDocs}
+            usePrevious={usePrevious}
+            setUsePrevious={setUsePrevious}
+            requirements={templates.find((t) => t.id === (templateId ?? settings.defaultTemplate))?.documents === "requirements"}
+          />
           <div className="row">
             <button className="btn primary" disabled={!whisperOk || busy || st.ending} onClick={() => void start()}>
               {w.state === "starting" ? "Starting Whisper…" : "Start meeting"}
@@ -228,8 +236,22 @@ export function Control() {
         </section>
       )}
 
-      <section className="card">
-        <h2>Setup</h2>
+      {/* Open until the app can run a meeting; after that, folded away with a one-line summary. */}
+      <details className="card setup" open={!whisperOk || undefined}>
+        <summary>
+          <h2>Setup</h2>
+          {whisperOk && (
+            <span className="setup-summary small">
+              <Dot ok /> Ready
+              <span className="muted">
+                {" · "}
+                {settings.whisper.model}
+                {" · "}
+                {st.apiKey === "none" ? "no Claude key (offline rules)" : "Claude key saved"}
+              </span>
+            </span>
+          )}
+        </summary>
 
         <div className="check">
           <Dot ok={!!w.binary} />
@@ -349,7 +371,7 @@ export function Control() {
             </div>
           </div>
         )}
-      </section>
+      </details>
 
       <details className="card">
         <summary>

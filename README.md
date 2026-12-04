@@ -62,6 +62,8 @@ The **Before the meeting** part of the New meeting card gives Derek what is alre
 - **Attach documents** (PDF, Word, text, Markdown, HTML, email) or **Paste text**: a client's brief, an RFP, an email thread, your own notes. Derek reads them as the meeting starts. Facts they settle are marked known on the map and never asked for, and Claude keeps the documents in mind when it picks questions and writes the brief. A scanned PDF has no text to read; paste the text instead.
 - **Pick up from earlier meetings**: when you enter a client you have met before, Derek offers to pick up from the last three meetings with them. Facts answered then are marked known from the start, their briefs go to Claude as background, and unanswered questions come back under "From the last meeting". Untick the box to start fresh.
 
+**Job interviews.** Pick the **Job interview** template, put the candidate's name in Client and attach the position description. Derek turns its requirements into a checklist (a "From <document>" area at the top), prompts you for an example against each one, and the interview notes list every requirement as covered, touched on or not covered, with links to the transcript. It never suggests hiring or rejecting. Any template can work this way: in the template editor, set **Documents attached before a meeting are** to **A checklist**.
+
 For a client on the local-only list, nothing goes to Claude: documents are read on your Mac with the offline rules.
 
 ### Templates
@@ -73,6 +75,8 @@ Open **Templates** in the main window to:
 - **Edit** any template, including the built-in ones. An edited built-in shows **Edited**, and **Reset** brings back the original.
 - **Duplicate** a template to start from it.
 - Make a **New template** from scratch, and **Delete** your own templates.
+
+Every brief ends with a **Checklist**: each area's items, marked covered, touched on, known before the meeting, or not covered.
 
 Templates are saved in `~/Library/Application Support/Derek/templates.json`. Keywords on a fact are used only when there is no Claude key; with a key, Claude reads the descriptions instead.
 

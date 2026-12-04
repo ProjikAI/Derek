@@ -1,4 +1,4 @@
-import type { Dimension, Template } from "./types.js";
+import type { BriefWording, Dimension, Template } from "./types.js";
 
 /**
  * The default dimensions for a technical engagement (spec: "The discovery map").
@@ -344,6 +344,159 @@ export const BUILT_IN_TEMPLATES: Template[] = [
     ],
     (d) => weigh(d, { constraints: 5, data: 4 }),
   ),
+  {
+    id: "interview",
+    owner: OWNER,
+    name: "Job interview",
+    description: "Interviewing a candidate. Attach the position description and its requirements become a checklist.",
+    documents: "requirements",
+    brief: { title: "Interview notes", quoteHeading: "In their words", nextHeading: "Suggested next steps", followUp: "thanks" },
+    promptHints: [
+      "This is a job interview. ME is the interviewer and THEM is the candidate. Wherever these instructions say client, read candidate; ignore statement-of-work framing.",
+      "Ask for a specific example: what they did themselves, how, and what happened. When they say 'we', ask what their own part was.",
+      "A requirement from the position description is covered only by evidence from their own experience, not by them agreeing it matters.",
+      "Keep questions open and neutral. Never ask about age, family or caring plans, health, disability, religion, ethnicity, sexuality, pregnancy or other protected characteristics.",
+      "In the brief: the quote is the candidate's strongest example in their own words; open questions are what the panel still needs to know to decide, answered by the candidate or a referee; risks are gaps against the requirements. The engagement-shape field holds suggested next steps: what to probe in a next round or with referees. Never recommend hiring or rejecting. The follow-up email is a short, warm thank-you to the candidate with no assessment.",
+    ],
+    dimensions: [
+      {
+        id: "experience",
+        name: "Relevant experience",
+        mustKnow: "What they have actually done that matches this role, with their own part and results",
+        exampleQuestion: "Tell me about a recent piece of work you're proud of. What was your part?",
+        weight: 5,
+        slots: [
+          {
+            key: "achievement",
+            label: "A relevant achievement",
+            hint: "A specific piece of work, their own part in it, and the result",
+            cues: ["project", "delivered", "led ", "built", "achiev", "proud", "result"],
+            question: "What's a piece of work you're proud of, and what was your part in it?",
+          },
+          {
+            key: "scale",
+            label: "Scale they've worked at",
+            hint: "Team size, budget, users or other numbers for the work they've done",
+            cues: ["team of", "people", "budget", "users", "million", "reports", "stakeholders"],
+            question: "How big was that, in people, budget or users?",
+          },
+          {
+            key: "current_role",
+            label: "Current role",
+            hint: "What they do now and what they are responsible for",
+            cues: ["currently", "at the moment", "my role", "right now", "responsible for"],
+            question: "What does your current role involve day to day?",
+          },
+        ],
+      },
+      {
+        id: "ways_of_working",
+        name: "How they work",
+        mustKnow: "How they solve problems, work with others and handle setbacks",
+        exampleQuestion: "Tell me about a time something went wrong. What did you do?",
+        weight: 4,
+        slots: [
+          {
+            key: "problem_solving",
+            label: "Solving a hard problem",
+            hint: "A specific hard problem and the steps they took",
+            cues: ["problem", "challenge", "difficult", "figure out", "approach", "solved"],
+            question: "Tell me about the hardest problem you've had to solve at work. How did you go about it?",
+          },
+          {
+            key: "collaboration",
+            label: "Working with others",
+            hint: "How they handled a disagreement or a difficult stakeholder, with an example",
+            cues: ["disagree", "conflict", "stakeholder", "colleague", "manager", "pushback", "together"],
+            question: "Tell me about a time you disagreed with someone at work. What happened?",
+          },
+          {
+            key: "learning",
+            label: "Learning from a setback",
+            hint: "Something that went wrong and what they changed afterwards",
+            cues: ["mistake", "failed", "went wrong", "learned", "learnt", "differently"],
+            question: "What's something that didn't go well, and what did you change afterwards?",
+          },
+        ],
+      },
+      {
+        id: "motivation",
+        name: "Motivation and fit",
+        mustKnow: "Why they want this role and what they want next",
+        exampleQuestion: "What made you apply for this role?",
+        weight: 4,
+        slots: [
+          {
+            key: "why_role",
+            label: "Why this role",
+            hint: "What specifically draws them to this role or organisation",
+            cues: ["apply", "applied", "attract", "interest", "excit", "why this"],
+            question: "What made you apply for this role?",
+          },
+          {
+            key: "why_moving",
+            label: "Why they're moving",
+            hint: "Why they are leaving or have left their current role",
+            cues: ["leaving", "left", "moving on", "looking for", "change", "redundan"],
+            question: "What's prompting the move from your current role?",
+          },
+          {
+            key: "next",
+            label: "What they want next",
+            hint: "The kind of work and environment they do best in",
+            cues: ["want to", "next step", "career", "grow", "environment", "do my best"],
+            question: "What kind of work and team do you do your best work in?",
+          },
+        ],
+      },
+      {
+        id: "practicalities",
+        name: "Practicalities",
+        mustKnow: "Start date, pay expectations and working arrangements",
+        exampleQuestion: "What's your notice period?",
+        weight: 3,
+        slots: [
+          {
+            key: "notice",
+            label: "Notice period or start date",
+            hint: "When they could start",
+            cues: ["notice", "start date", "could start", "can start", "available from"],
+            question: "What's your notice period, and when could you start?",
+          },
+          {
+            key: "salary",
+            label: "Salary expectations",
+            hint: "A figure or range",
+            cues: ["salary", "package", "pay ", "remuneration", "per year", "a year", "day rate"],
+            question: "What salary range are you looking for?",
+          },
+          {
+            key: "arrangements",
+            label: "Working arrangements",
+            hint: "Location, hybrid or remote needs, and right to work",
+            cues: ["office", "remote", "hybrid", "location", "commute", "visa", "right to work", "days a week"],
+            question: "What working arrangement suits you: office, hybrid or remote?",
+          },
+        ],
+      },
+      {
+        id: "their_questions",
+        name: "Their questions",
+        mustKnow: "What they want to know about the role and team",
+        exampleQuestion: "What would you like to know about us?",
+        weight: 2,
+        slots: [
+          {
+            key: "questions",
+            label: "Their questions",
+            hint: "The questions they asked, and whether they were answered",
+            cues: ["can i ask", "my question", "i was wondering", "what does the team", "what would success"],
+            question: "What would you like to know about the role or the team?",
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 export function getTemplate(id: string, extra: Template[] = []): Template {
@@ -432,6 +585,8 @@ export function validateTemplate(input: unknown): Template {
     description: clean(t.description),
     promptHints: (Array.isArray(t.promptHints) ? t.promptHints : []).map(clean).filter(Boolean),
     dimensions,
+    ...(t.documents === "requirements" ? { documents: "requirements" as const } : {}),
+    ...(t.brief && typeof t.brief === "object" ? { brief: cleanWording(t.brief) } : {}),
   };
 }
 
@@ -445,4 +600,14 @@ export function mergeTemplates(user: Template[]): Template[] {
 
 export function isBuiltInTemplate(id: string): boolean {
   return BUILT_IN_TEMPLATES.some((t) => t.id === id);
+}
+
+function cleanWording(w: BriefWording): BriefWording {
+  const out: BriefWording = {};
+  for (const k of ["title", "quoteHeading", "nextHeading"] as const) {
+    const v = clean(w[k]);
+    if (v) out[k] = v;
+  }
+  if (w.followUp === "thanks" || w.followUp === "questions") out.followUp = w.followUp;
+  return out;
 }

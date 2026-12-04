@@ -10,6 +10,7 @@ import type {
   Scores,
   Segment,
   Session,
+  SlotDef,
   Suggestion,
   Template,
   Turn,
@@ -39,6 +40,20 @@ export interface ExtractedSignal {
 export interface ExtractionResult {
   slotUpdates: Omit<SlotUpdate, "evidence">[];
   gapSignals: ExtractedSignal[];
+}
+
+export interface RequirementsInput {
+  template: Template;
+  /** The document's name, e.g. "Senior BA position description.pdf". */
+  name?: string;
+  text: string;
+  max: number;
+}
+
+/** Turns a document such as a position description into things to find out in the meeting. */
+export interface RequirementsModel {
+  readonly name: string;
+  extract(input: RequirementsInput, signal?: AbortSignal): Promise<SlotDef[]>;
 }
 
 /** Fast loop: reads a finished turn against the map. Budget: under 1 second. */

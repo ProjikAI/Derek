@@ -118,6 +118,25 @@ export interface Template extends Owned {
   dimensions: Dimension[];
   /** Phrasing and emphasis notes passed to the question model. */
   promptHints: string[];
+  /**
+   * What documents attached before a meeting are. "facts" (the default): background, such as a
+   * client's brief, whose facts count as already known. "requirements": a checklist, such as a
+   * position description, whose requirements become things to find out in the meeting.
+   */
+  documents?: "facts" | "requirements";
+  /** Wording of the brief, for meetings that are not scoping calls (e.g. interviews). */
+  brief?: BriefWording;
+}
+
+export interface BriefWording {
+  /** Default "Discovery brief". */
+  title?: string;
+  /** Default "The problem in their words". */
+  quoteHeading?: string;
+  /** Default "Suggested shape for the engagement". */
+  nextHeading?: string;
+  /** "questions" (default): the follow-up email asks the open questions. "thanks": a short thank-you. */
+  followUp?: "questions" | "thanks";
 }
 
 export interface MapSlot extends Owned {
