@@ -118,7 +118,8 @@ async function cmdRun(file: string, f: Record<string, string | boolean | string[
     id: `prep_${i}`,
     sessionId: "replay",
     owner: "replay",
-    kind: /^https?:/.test(p) ? "url" : "file",
+    kind: /^https?:/.test(p) ? "url" : "document",
+    name: basename(p),
     text: readFileSync(p, "utf8"),
   }));
   const quiet = !!f.quiet;

@@ -60,5 +60,9 @@
     },
     "electronVersion": "43.9.0"
   },
-  "author": "David Baxter"
+  "author": "David Baxter",
+  "dependencies": {
+    "mammoth": "^1.11.0",
+    "unpdf": "^1.3.2"
+  }
 }

@@ -148,7 +148,8 @@ export class DiscoveryMap {
         const slot = this.get(d.id, s.key)!;
         const summary = slot.summary ? ` - "${slot.summary}"` : "";
         const ev = slot.evidence.length ? ` [lines ${slot.evidence.slice(-4).join(",")}]` : "";
-        lines.push(`- ${d.id}/${s.key} (${s.label}): ${slot.status}${summary}${ev}`);
+        const prep = slot.fromPrep && !slot.evidence.length ? " (known before the call)" : "";
+        lines.push(`- ${d.id}/${s.key} (${s.label}): ${slot.status}${prep}${summary}${ev}`);
       }
     }
     return lines.join("\n");

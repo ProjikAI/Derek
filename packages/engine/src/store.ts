@@ -80,6 +80,37 @@ export class MemoryStore implements SessionStore {
   }
 }
 
+export interface PriorContext {
+  /** Earlier meetings with this client, newest first (at most three are used). */
+  meetings: { id: string; title: string; startedAt: number; hasBrief: boolean }[];
+  /** Facts answered in those meetings; the newest answer for each slot wins. */
+  facts: { dimensionId: string; key: string; summary: string }[];
+  /** Their briefs, newest first, as prep material for the models. */
+  briefs: { name: string; text: string }[];
+}
+
+/** What earlier meetings with this client already established, for picking up where they left off. */
+export async function priorContext(store: SessionStore, client: string, excludeSessionId?: string, limit = 3): Promise<PriorContext> {
+  const sessions = (await store.sessions<{ id: string; title: string; startedAt: number; client?: string }>())
+    .filter((s) => s.client && s.client.toLowerCase() === client.trim().toLowerCase() && s.id !== excludeSessionId)
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .slice(0, limit);
+  const meetings: PriorContext["meetings"] = [];
+  const facts = new Map<string, PriorContext["facts"][number]>();
+  const briefs: PriorContext["briefs"] = [];
+  for (const s of sessions) {
+    const brief = await store.get<{ markdown: string }>("brief", s.id);
+    const date = new Date(s.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    meetings.push({ id: s.id, title: s.title, startedAt: s.startedAt, hasBrief: !!brief?.markdown });
+    if (brief?.markdown) briefs.push({ name: `${s.title}, ${date}`, text: brief.markdown });
+    for (const m of await store.list<{ dimensionId: string; key: string; status: string; summary: string }>("map_slot", s.id)) {
+      const k = `${m.dimensionId}/${m.key}`;
+      if (m.status === "answered" && m.summary && !facts.has(k)) facts.set(k, { dimensionId: m.dimensionId, key: m.key, summary: m.summary });
+    }
+  }
+  return { meetings, facts: [...facts.values()], briefs };
+}
+
 /** Open questions from earlier sessions with the same client, for per-client memory. */
 export async function carriedOverQuestions(
   store: SessionStore,

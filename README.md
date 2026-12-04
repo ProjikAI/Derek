@@ -55,6 +55,15 @@ When the meeting ends, the brief and draft email open in a window and are saved 
 
 Use headphones if you can. On speakers, your mic also hears the other side; the app removes those echoes, but headphones are cleaner.
 
+### Context before the meeting
+
+The **Before the meeting** part of the New meeting card gives Derek what is already known, so it asks about the gaps instead of what you have already been told.
+
+- **Attach documents** (PDF, Word, text, Markdown, HTML, email) or **Paste text**: a client's brief, an RFP, an email thread, your own notes. Derek reads them as the meeting starts. Facts they settle are marked known on the map and never asked for, and Claude keeps the documents in mind when it picks questions and writes the brief. A scanned PDF has no text to read; paste the text instead.
+- **Pick up from earlier meetings**: when you enter a client you have met before, Derek offers to pick up from the last three meetings with them. Facts answered then are marked known from the start, their briefs go to Claude as background, and unanswered questions come back under "From the last meeting". Untick the box to start fresh.
+
+For a client on the local-only list, nothing goes to Claude: documents are read on your Mac with the offline rules.
+
 ### Templates
 
 The template you pick for a meeting is Derek's checklist: the areas to cover, how much each one matters (1 to 5), the facts to find out in each, and guidance for Claude, such as vocabulary and what to probe. It decides which gaps Derek asks about first and what the brief lists as still open.

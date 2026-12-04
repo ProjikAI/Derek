@@ -47,6 +47,8 @@ export interface EngineOptions {
   carriedOver?: string[];
   /** Questions asked or dismissed in earlier meetings with this client: never repeated. */
   priorHistory?: string[];
+  /** Facts already answered in earlier meetings with this client, marked known from the start. */
+  priorFacts?: { dimensionId: string; key: string; summary: string }[];
   /** In-person mode: the speaker tag that is you, if already known. */
   myTag?: string;
   log?: (msg: string, extra?: unknown) => void;
@@ -218,6 +220,8 @@ export class QuestionEngine {
     );
     this.persist("session", this.session.id, this.session);
     for (const p of this.prep) this.persist("prep_item", p.id, p);
+    for (const f of opts.priorFacts ?? []) this.map.seedFromPrep(f.dimensionId, f.key, f.summary);
+    for (const s of this.map.all()) if (s.fromPrep) this.persistSlot(s);
     this.scheduleSlowTick();
     this.scheduleLeaveSwitch();
   }
@@ -229,15 +233,24 @@ export class QuestionEngine {
    * Runs the fast-loop model over each prep item as if the client had said it.
    */
   async prepare(): Promise<void> {
-    for (const item of this.prep) {
-      const turn: Turn = { speaker: "prep", channel: "system", isMe: false, text: item.text.slice(0, 8000), segments: [], start: 0, end: 0, endedAt: 0 };
-      const result = await this.withFallback("extractor", (m) =>
-        m.extract({ template: this.template, map: this.map, turn, context: [], participants: [] }),
-      );
-      for (const u of result?.slotUpdates ?? []) {
-        if (u.status === "answered") this.map.seedFromPrep(u.dimensionId, u.slotKey, u.summary);
+    const chunks = this.prep.flatMap((item) => prepChunks(item.text).map((text) => ({ item, text })));
+    let next = 0;
+    const work = async () => {
+      while (next < chunks.length && !this.ended) {
+        const { item, text } = chunks[next++]!;
+        const turn: Turn = { speaker: "prep", channel: "system", isMe: false, text, segments: [], start: 0, end: 0, endedAt: 0 };
+        const result = await this.withFallback("extractor", (m) =>
+          m.extract({ template: this.template, map: this.map, turn, context: [], participants: [] }),
+        );
+        for (const u of result?.slotUpdates ?? []) {
+          // Only fill gaps: what was said in this meeting, or an earlier read, wins.
+          if (u.status === "answered" && !this.map.isAnswered(u.dimensionId, u.slotKey)) this.map.seedFromPrep(u.dimensionId, u.slotKey, u.summary);
+        }
+        this.log("prep read", { item: item.name ?? item.kind });
+        this.emit();
       }
-    }
+    };
+    await Promise.all([work(), work(), work()]);
     for (const s of this.map.all()) if (s.fromPrep) this.persistSlot(s);
     this.emit();
   }
@@ -403,6 +416,9 @@ export class QuestionEngine {
   }
 
   // Record accessors for the brief, replay and export.
+  getMap(): MapSlot[] {
+    return this.map.snapshot();
+  }
   getSegments(): Segment[] {
     return [...this.segments];
   }
@@ -866,4 +882,24 @@ export function newSession(p: Partial<Session> & { title: string }, now = Date.n
     client: p.client,
     keepAudio: p.keepAudio ?? false,
   };
+}
+
+/** Split prep text into extractor-sized pieces on paragraph breaks, capped so a huge file stays cheap. */
+export function prepChunks(text: string, size = 6000, maxChunks = 12): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const para of text.replace(/\r\n/g, "\n").split(/\n\s*\n/)) {
+    const p = para.trim();
+    if (!p) continue;
+    if (cur && cur.length + p.length + 2 > size) {
+      out.push(cur);
+      cur = "";
+    }
+    if (p.length > size) {
+      for (let i = 0; i < p.length; i += size) out.push(p.slice(i, i + size));
+    } else cur = cur ? `${cur}\n\n${p}` : p;
+    if (out.length >= maxChunks) break;
+  }
+  if (cur && out.length < maxChunks) out.push(cur);
+  return out.slice(0, maxChunks);
 }

@@ -18,17 +18,20 @@ import {
   systemPreferences,
 } from "electron";
 import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync, type WriteStream } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import {
   QuestionEngine,
   carriedOverQuestions,
+  priorContext,
   getTemplate,
   newSession,
   type Brief,
   type Channel,
   type PanelAction,
   type PanelState,
+  type PrepItem,
   type Session,
   type TranscriptEvent,
 } from "@just-the-ba/engine";
@@ -49,6 +52,7 @@ import {
   type Settings,
 } from "./settings.js";
 import { allTemplates, deleteTemplate, saveTemplate, templateList } from "./templates.js";
+import { CONTEXT_EXTENSIONS, readContextFile, tidy, type ContextDoc } from "./context.js";
 import { downloadModel, findWhisperServer, isGgmlModel, modelPath, WHISPER_MODELS, WhisperServer, type WhisperModelId } from "./whisper.js";
 
 const isMac = process.platform === "darwin";
@@ -343,6 +347,10 @@ export interface StartOptions {
   templateId?: string;
   /** Play this audio file as the other side of the call instead of capturing it. */
   simulate?: string;
+  /** Documents and notes to read before the call. */
+  context?: ContextDoc[];
+  /** Pick up what earlier meetings with this client established. Default true. */
+  usePrevious?: boolean;
 }
 
 async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
@@ -372,6 +380,21 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
   });
   const st = getStore();
   const memory = client ? await carriedOverQuestions(st, client, session.id) : { open: [], asked: [] };
+  const prior = client && opts.usePrevious !== false ? await priorContext(st, client, session.id) : undefined;
+  const prep: PrepItem[] = [
+    ...(opts.context ?? [])
+      .map((d) => ({ name: String(d.name || "Notes").slice(0, 200), text: tidy(String(d.text ?? "")).slice(0, 200_000) }))
+      .filter((d) => d.text)
+      .map((d) => ({ id: randomUUID(), sessionId: session.id, owner: session.owner, kind: "document" as const, name: d.name, text: d.text })),
+    ...(prior?.briefs ?? []).map((b) => ({
+      id: randomUUID(),
+      sessionId: session.id,
+      owner: session.owner,
+      kind: "earlier_meeting" as const,
+      name: b.name,
+      text: b.text,
+    })),
+  ];
   const engine = new QuestionEngine({
     session,
     template: getTemplate(session.templateId, templateList()),
@@ -379,8 +402,15 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
     models: buildModels(settings, localOnly),
     carriedOver: memory.open,
     priorHistory: memory.asked,
+    priorFacts: prior?.facts,
+    prep,
     log: (msg, extra) => log(`[engine] ${msg}`, extra),
   });
+  // Read attached documents in the background: the meeting starts at once, and facts fill in
+  // over the first few seconds.
+  if (prep.some((p) => p.kind === "document")) {
+    void engine.prepare().catch((err) => log("reading the attached documents failed", err));
+  }
 
   let recorder: WriteStream | undefined;
   if (settings.recordSegments) {
@@ -426,7 +456,14 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
   panel.on("closed", () => {
     if (live && live.panel === panel && !ending) void endSession();
   });
-  log("meeting started", { id: session.id, template: session.templateId, claude: !!getApiKey() && !localOnly });
+  log("meeting started", {
+    id: session.id,
+    template: session.templateId,
+    claude: !!getApiKey() && !localOnly,
+    documents: prep.filter((p) => p.kind === "document").length,
+    earlierMeetings: prior?.meetings.length ?? 0,
+    knownFacts: prior?.facts.length ?? 0,
+  });
   pushStatus();
   return { id: session.id };
 }
@@ -662,6 +699,33 @@ function registerIpc(): void {
     });
     return r.canceled ? undefined : r.filePaths[0];
   });
+  ipcMain.handle("jtba:client-history", async (_e, client: string) => {
+    if (!client?.trim()) return undefined;
+    const c = await priorContext(getStore(), client);
+    if (!c.meetings.length) return undefined;
+    return { meetings: c.meetings, facts: c.facts.length, briefs: c.briefs.length };
+  });
+  ipcMain.handle("jtba:choose-context", async () => {
+    const r = await dialog.showOpenDialog({
+      title: "Attach documents for Derek to read before the meeting",
+      properties: ["openFile", "multiSelections"],
+      filters: [
+        { name: "Documents", extensions: CONTEXT_EXTENSIONS },
+        { name: "All files", extensions: ["*"] },
+      ],
+    });
+    if (r.canceled) return [];
+    const out: (ContextDoc | { name: string; error: string })[] = [];
+    for (const f of r.filePaths) {
+      try {
+        out.push(await readContextFile(f));
+      } catch (err) {
+        log("could not read context file", err);
+        out.push({ name: path.basename(f), error: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    return out;
+  });
   ipcMain.handle("jtba:end", async () => {
     await endSession();
   });
@@ -695,9 +759,10 @@ function e2eFinish(): void {
     const suggestions = s?.engine.getSuggestions() ?? [];
     const stats = s?.transcriber.stats;
     const state = stateBeforeEnd;
+    const map = s?.engine.getMap() ?? [];
     writeFileSync(
       process.env.JTBA_E2E_OUT!,
-      JSON.stringify({ capture, segments, suggestions, stats, state, brief }, null, 2),
+      JSON.stringify({ capture, segments, suggestions, stats, state, brief, map }, null, 2),
     );
     quitting = true;
     app.quit();
@@ -749,7 +814,14 @@ if (!gotLock) {
 
     if (process.env.JTBA_E2E_OUT) {
       try {
-        await startSession({ title: "E2E", simulate: process.env.JTBA_SIMULATE_CALL || undefined, templateId: process.env.JTBA_TEMPLATE });
+        const ctxFile = process.env.JTBA_E2E_CONTEXT;
+        await startSession({
+          title: "E2E",
+          simulate: process.env.JTBA_SIMULATE_CALL || undefined,
+          templateId: process.env.JTBA_TEMPLATE,
+          client: process.env.JTBA_E2E_CLIENT,
+          context: ctxFile ? [await readContextFile(ctxFile)] : undefined,
+        });
         const shots = process.env.JTBA_E2E_SCREENSHOTS;
         if (shots) {
           setTimeout(async () => {

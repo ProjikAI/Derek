@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld("jtba", {
   testWhisper: () => ipcRenderer.invoke("jtba:test-whisper"),
   start: (opts: unknown) => ipcRenderer.invoke("jtba:start", opts),
   chooseRecording: () => ipcRenderer.invoke("jtba:choose-recording"),
+  chooseContext: () => ipcRenderer.invoke("jtba:choose-context"),
+  clientHistory: (client: string) => ipcRenderer.invoke("jtba:client-history", client),
   end: () => ipcRenderer.invoke("jtba:end"),
   sessions: () => ipcRenderer.invoke("jtba:sessions"),
   deleteSession: (id: string) => ipcRenderer.invoke("jtba:delete-session", id),

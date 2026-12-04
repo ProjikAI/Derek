@@ -183,12 +183,14 @@ export interface Suggestion extends Owned {
   answered?: boolean;
 }
 
-export type PrepKind = "email" | "note" | "url" | "file";
+export type PrepKind = "email" | "note" | "url" | "file" | "document" | "earlier_meeting";
 
 export interface PrepItem extends Owned {
   id: string;
   sessionId: string;
   kind: PrepKind;
+  /** File name or title shown to the user and the model. */
+  name?: string;
   text: string;
 }
 

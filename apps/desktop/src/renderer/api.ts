@@ -5,6 +5,17 @@ export interface TemplateEntry extends Template {
 }
 
 export type Channel = "mic" | "system";
+export interface ContextDoc {
+  name: string;
+  text: string;
+}
+
+export interface ClientHistory {
+  meetings: { id: string; title: string; startedAt: number; hasBrief: boolean }[];
+  facts: number;
+  briefs: number;
+}
+
 export type CaptureState = string; // "off" | "starting" | "on" | an error message
 export type WhisperModelId = "base.en" | "small.en" | "medium.en" | "small";
 
@@ -83,7 +94,16 @@ export interface JtbaApi {
   cancelDownload(): Promise<void>;
   chooseWhisperServer(): Promise<Settings>;
   testWhisper(): Promise<boolean>;
-  start(opts: { title?: string; client?: string; templateId?: string; simulate?: string }): Promise<{ id: string }>;
+  start(opts: {
+    title?: string;
+    client?: string;
+    templateId?: string;
+    simulate?: string;
+    context?: ContextDoc[];
+    usePrevious?: boolean;
+  }): Promise<{ id: string }>;
+  chooseContext(): Promise<(ContextDoc | { name: string; error: string })[]>;
+  clientHistory(client: string): Promise<ClientHistory | undefined>;
   chooseRecording(): Promise<string | undefined>;
   end(): Promise<void>;
   sessions(): Promise<SessionRow[]>;

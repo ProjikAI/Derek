@@ -120,3 +120,16 @@ progress { flex: 1; height: 8px; accent-color: var(--qp-accent); }
 .small-field { font-size: 12px; font-weight: 500; }
 .grow { flex: 1; }
 @media (max-width: 520px) { .fact-grid { grid-template-columns: 1fr; } }
+
+/* Context before the meeting */
+.context { display: flex; flex-direction: column; gap: 8px; padding: 12px 0 4px; border-top: 1px solid var(--qp-border); margin-top: 4px; }
+.context-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--qp-muted); }
+.context p { margin: 0; }
+.prior { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--qp-accent) 8%, var(--qp-surface)); font-size: 13px; cursor: pointer; }
+.prior input { margin-top: 3px; }
+.block { display: block; margin-top: 2px; }
+.docs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.docs li { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border: 1px solid var(--qp-border); border-radius: 8px; font-size: 13px; }
+.doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paste { display: flex; flex-direction: column; gap: 6px; }
+.bad-text { color: var(--bad, #c0392b); }

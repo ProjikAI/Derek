@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Template } from "@just-the-ba/engine";
-import { api, type AppStatus, type SessionRow, type Settings, type TemplateEntry, type WhisperModelId } from "./api.js";
+import { api, type AppStatus, type ContextDoc, type SessionRow, type Settings, type TemplateEntry, type WhisperModelId } from "./api.js";
+import { MeetingContext } from "./MeetingContext.js";
 import { blankTemplate, TemplateEditor } from "./TemplateEditor.js";
 
 const MODELS: { id: WhisperModelId; label: string }[] = [
@@ -48,6 +49,8 @@ export function Control() {
   const [title, setTitle] = useState("");
   const [client, setClient] = useState("");
   const [templateId, setTemplateId] = useState<string>();
+  const [docs, setDocs] = useState<ContextDoc[]>([]);
+  const [usePrevious, setUsePrevious] = useState(true);
   const [key, setKey] = useState("");
   const [, tick] = useState(0);
 
@@ -105,7 +108,18 @@ export function Control() {
   const isMac = st.platform === "darwin";
 
   const start = (simulate?: string) =>
-    run(() => api().start({ title, client, templateId: templateId ?? settings.defaultTemplate, simulate }));
+    run(async () => {
+      await api().start({
+        title: title || (simulate ? "Test with a recording" : ""),
+        client,
+        templateId: templateId ?? settings.defaultTemplate,
+        simulate,
+        context: docs,
+        usePrevious,
+      });
+      setDocs([]);
+    });
+  const localOnly = !!client.trim() && settings.localOnlyClients.some((c) => c.toLowerCase() === client.trim().toLowerCase());
 
   return (
     <main className="control">
@@ -167,7 +181,7 @@ export function Control() {
             <input value={title} placeholder="Discovery call" onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label className="field">
-            Client <span className="muted">(links questions across meetings)</span>
+            Client <span className="muted">(Derek remembers earlier meetings with the same client)</span>
             <input value={client} placeholder="Acme" onChange={(e) => setClient(e.target.value)} />
           </label>
           <label className="field">
@@ -180,6 +194,7 @@ export function Control() {
               ))}
             </select>
           </label>
+          <MeetingContext client={client} localOnly={localOnly} docs={docs} setDocs={setDocs} usePrevious={usePrevious} setUsePrevious={setUsePrevious} />
           <div className="row">
             <button className="btn primary" disabled={!whisperOk || busy || st.ending} onClick={() => void start()}>
               {w.state === "starting" ? "Starting Whisper…" : "Start meeting"}
@@ -189,10 +204,10 @@ export function Control() {
               disabled={!whisperOk || busy || st.ending}
               title="Plays an audio file as the other side of the call, to try the app without a meeting"
               onClick={() =>
-                void run(async () => {
+                void (async () => {
                   const file = await api().chooseRecording();
-                  if (file) await api().start({ title: title || "Test with a recording", client, templateId: templateId ?? settings.defaultTemplate, simulate: file });
-                })
+                  if (file) await start(file);
+                })()
               }
             >
               Try with a recording…
