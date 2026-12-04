@@ -30,6 +30,8 @@ export interface Settings {
     providers: ProviderConfig[];
     /** fast: live notes on every turn; slow: questions (and reading requirements); brief: after the meeting. */
     roles: Record<Role, ModelRef>;
+    /** Set once the default providers have been added, so removing one later sticks. */
+    seededDefaults?: boolean;
   };
   whisper: {
     model: WhisperModelId;
@@ -51,7 +53,12 @@ export const DEFAULT_SETTINGS: Settings = {
   owner: "local",
   defaultTemplate: "technical",
   ai: {
-    providers: [{ id: "anthropic", kind: "anthropic", name: "Anthropic (Claude)", baseUrl: "" }],
+    // Listed from the start so they're easy to find; each needs its key before a job can use it.
+    providers: [
+      { id: "anthropic", kind: "anthropic", name: "Anthropic (Claude)", baseUrl: "" },
+      { id: "openai", kind: "openai", name: "OpenAI", baseUrl: "" },
+      { id: "openrouter", kind: "openrouter", name: "OpenRouter (many providers)", baseUrl: "" },
+    ],
     roles: {
       fast: { provider: "anthropic", model: preset("anthropic").defaults!.fast },
       slow: { provider: "anthropic", model: preset("anthropic").defaults!.slow },
@@ -78,7 +85,14 @@ export const DEFAULT_SETTINGS: Settings = {
 /** Settings from before providers held three Claude model ids: keep them, on Anthropic. */
 function migrateAi(raw: Partial<Settings>): Settings["ai"] {
   const ai = structuredClone(DEFAULT_SETTINGS.ai);
-  if (raw.ai?.providers?.length) ai.providers = raw.ai.providers;
+  ai.seededDefaults = true;
+  if (raw.ai?.providers?.length) {
+    ai.providers = raw.ai.providers;
+    // Settings saved before OpenAI and OpenRouter were listed by default: add them once.
+    if (!raw.ai.seededDefaults) {
+      for (const d of DEFAULT_SETTINGS.ai.providers) if (!ai.providers.some((p) => p.id === d.id)) ai.providers.push(d);
+    }
+  }
   if (raw.ai?.roles) Object.assign(ai.roles, raw.ai.roles);
   else if (raw.models) {
     for (const r of ["fast", "slow", "brief"] as const) if (raw.models[r]) ai.roles[r] = { provider: "anthropic", model: raw.models[r] };
@@ -110,7 +124,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
   const next: Settings = {
     ...cur,
     ...patch,
-    ai: patch.ai ? { providers: patch.ai.providers ?? cur.ai.providers, roles: { ...cur.ai.roles, ...patch.ai.roles } } : cur.ai,
+    ai: patch.ai ? { providers: patch.ai.providers ?? cur.ai.providers, roles: { ...cur.ai.roles, ...patch.ai.roles }, seededDefaults: true } : cur.ai,
     whisper: { ...cur.whisper, ...patch.whisper },
     hotkeys: { ...cur.hotkeys, ...patch.hotkeys },
   };

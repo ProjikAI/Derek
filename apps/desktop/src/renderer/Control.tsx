@@ -363,7 +363,8 @@ export function Control() {
           <h2>AI models</h2>
           <span className="setup-summary small muted">{st.ai.summary}</span>
         </summary>
-        <AiModels ai={st.ai} busy={busy} run={run} />
+        {/* Only while open: loading model lists reads keys, and a Keychain prompt must never appear unasked. */}
+        {aiOpen && <AiModels ai={st.ai} busy={busy} run={run} />}
       </details>
 
       <details className="card">
