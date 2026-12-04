@@ -17,14 +17,14 @@ function cite(seqs: number[]): string {
 /** Render the brief as Markdown. Facts link to their transcript lines in the appendix. */
 export function renderBriefMarkdown(
   content: BriefContent,
-  ctx: { session: Session; segments: Segment[]; participants: Participant[]; generatedAt: number },
+  ctx: { session: Session; segments: Segment[]; participants: Participant[]; generatedAt: number; templateName?: string },
 ): string {
   const { session, segments, participants } = ctx;
   const names = new Map(participants.map((p) => [p.id, p.isMe ? "Me" : p.label]));
   const date = new Date(session.startedAt).toISOString().slice(0, 10);
   const lines: string[] = [];
   lines.push(`# Discovery brief: ${session.title}`, "");
-  lines.push(`${date}${session.client ? ` · ${session.client}` : ""} · template: ${session.templateId}`, "");
+  lines.push(`${date}${session.client ? ` · ${session.client}` : ""} · template: ${ctx.templateName ?? session.templateId}`, "");
   lines.push("## The problem in their words", "");
   lines.push(`> ${content.problemInTheirWords.quote}${content.problemInTheirWords.segment ? cite([content.problemInTheirWords.segment]) : ""}`, "");
   lines.push("## Confirmed facts", "");
@@ -54,7 +54,7 @@ export function renderFollowUpEmail(content: BriefContent): string {
 
 export function buildBrief(
   content: BriefContent,
-  ctx: { session: Session; segments: Segment[]; participants: Participant[]; generatedAt: number },
+  ctx: { session: Session; segments: Segment[]; participants: Participant[]; generatedAt: number; templateName?: string },
 ): Brief {
   return {
     sessionId: ctx.session.id,

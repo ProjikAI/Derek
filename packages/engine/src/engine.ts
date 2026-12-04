@@ -339,6 +339,7 @@ export class QuestionEngine {
       segments: this.segments,
       participants: [...this.participants.values()],
       generatedAt: this.clock.now(),
+      templateName: this.template.name,
     });
     this.persist("brief", this.session.id, brief);
     return brief;

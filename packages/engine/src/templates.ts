@@ -355,3 +355,94 @@ export function getTemplate(id: string, extra: Template[] = []): Template {
 export function allSlots(template: Template): { dimension: Dimension; slot: Dimension["slots"][number] }[] {
   return template.dimensions.flatMap((dimension) => dimension.slots.map((slot) => ({ dimension, slot })));
 }
+
+// ---------------------------------------------------------------- user templates
+
+export function slugify(text: string): string {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 40) || "item"
+  );
+}
+
+function unique(base: string, taken: Set<string>): string {
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
+  taken.add(id);
+  return id;
+}
+
+const clean = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
+
+/**
+ * Check and tidy a template someone edited: trims text, drops empty rows, clamps weights to
+ * 1-5, lower-cases keywords, and fills in missing or duplicate ids. Existing ids are kept so
+ * coverage from earlier meetings still lines up. Throws with a readable message if it cannot
+ * be used.
+ */
+export function validateTemplate(input: unknown): Template {
+  const t = (input ?? {}) as Partial<Template>;
+  const name = clean(t.name);
+  if (!name) throw new Error("Give the template a name.");
+  const dimIds = new Set<string>();
+  const dimensions: Dimension[] = [];
+  for (const [i, raw] of (Array.isArray(t.dimensions) ? t.dimensions : []).entries()) {
+    const d = (raw ?? {}) as Partial<Dimension>;
+    const dName = clean(d.name);
+    const slotKeys = new Set<string>();
+    const slots = (Array.isArray(d.slots) ? d.slots : [])
+      .map((rs) => {
+        const s = (rs ?? {}) as Partial<Dimension["slots"][number]>;
+        const label = clean(s.label);
+        if (!label) return undefined;
+        const cues = (Array.isArray(s.cues) ? s.cues : [])
+          // Lower-case but not trimmed: a trailing space ("gm ") marks a whole word.
+          .map((c) => (typeof c === "string" ? c.toLowerCase().replace(/^\s+/, "") : ""))
+          .filter((c) => c.trim());
+        return {
+          key: unique(clean(s.key) ? slugify(clean(s.key)) : slugify(label), slotKeys),
+          label,
+          hint: clean(s.hint) || label,
+          ...(cues.length ? { cues } : {}),
+          ...(clean(s.question) ? { question: clean(s.question) } : {}),
+        };
+      })
+      .filter((s): s is NonNullable<typeof s> => !!s);
+    if (!dName && slots.length === 0) continue; // an empty row
+    if (!dName) throw new Error(`Area ${i + 1} needs a name.`);
+    if (slots.length === 0) throw new Error(`"${dName}" needs at least one thing to find out.`);
+    const w = Math.round(Number(d.weight));
+    dimensions.push({
+      id: unique(clean(d.id) ? slugify(clean(d.id)) : slugify(dName), dimIds),
+      name: dName,
+      mustKnow: clean(d.mustKnow) || dName,
+      exampleQuestion: clean(d.exampleQuestion) || slots.find((s) => s.question)?.question || "",
+      weight: Number.isFinite(w) ? Math.min(5, Math.max(1, w)) : 3,
+      slots,
+    });
+  }
+  if (dimensions.length === 0) throw new Error("Add at least one area to cover.");
+  return {
+    id: clean(t.id) || `custom_${slugify(name)}`,
+    owner: clean(t.owner) || OWNER,
+    name,
+    description: clean(t.description),
+    promptHints: (Array.isArray(t.promptHints) ? t.promptHints : []).map(clean).filter(Boolean),
+    dimensions,
+  };
+}
+
+/** Built-in templates with any edits applied, followed by the user's own. */
+export function mergeTemplates(user: Template[]): Template[] {
+  const byId = new Map(user.map((t) => [t.id, t]));
+  const builtIn = BUILT_IN_TEMPLATES.map((t) => byId.get(t.id) ?? t);
+  const custom = user.filter((t) => !BUILT_IN_TEMPLATES.some((b) => b.id === t.id));
+  return [...builtIn, ...custom];
+}
+
+export function isBuiltInTemplate(id: string): boolean {
+  return BUILT_IN_TEMPLATES.some((t) => t.id === id);
+}

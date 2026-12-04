@@ -21,7 +21,6 @@ import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync,
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import {
-  BUILT_IN_TEMPLATES,
   QuestionEngine,
   carriedOverQuestions,
   getTemplate,
@@ -49,6 +48,7 @@ import {
   userFile,
   type Settings,
 } from "./settings.js";
+import { allTemplates, deleteTemplate, saveTemplate, templateList } from "./templates.js";
 import { downloadModel, findWhisperServer, isGgmlModel, modelPath, WHISPER_MODELS, WhisperServer, type WhisperModelId } from "./whisper.js";
 
 const isMac = process.platform === "darwin";
@@ -374,7 +374,7 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
   const memory = client ? await carriedOverQuestions(st, client, session.id) : { open: [], asked: [] };
   const engine = new QuestionEngine({
     session,
-    template: getTemplate(session.templateId),
+    template: getTemplate(session.templateId, templateList()),
     store: st,
     models: buildModels(settings, localOnly),
     carriedOver: memory.open,
@@ -595,7 +595,14 @@ function registerIpc(): void {
 
   // Control window
   ipcMain.handle("jtba:status", () => status());
-  ipcMain.handle("jtba:templates", () => BUILT_IN_TEMPLATES.map((t) => ({ id: t.id, name: t.name, description: t.description })));
+  ipcMain.handle("jtba:templates", () => allTemplates());
+  ipcMain.handle("jtba:save-template", (_e, t: unknown) => saveTemplate(t));
+  ipcMain.handle("jtba:delete-template", (_e, id: string) => {
+    deleteTemplate(id);
+    // A deleted template can't stay the default.
+    const s = loadSettings();
+    if (!allTemplates().some((t) => t.id === s.defaultTemplate)) saveSettings({ defaultTemplate: "technical" });
+  });
   ipcMain.handle("jtba:get-settings", () => loadSettings());
   ipcMain.handle("jtba:set-settings", (_e, patch: Partial<Settings>) => {
     const next = saveSettings(patch);

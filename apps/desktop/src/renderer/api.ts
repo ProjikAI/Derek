@@ -1,4 +1,8 @@
-import type { Brief, PanelAction, PanelState } from "@just-the-ba/engine";
+import type { Brief, PanelAction, PanelState, Template } from "@just-the-ba/engine";
+
+export interface TemplateEntry extends Template {
+  source: "built-in" | "edited" | "custom";
+}
 
 export type Channel = "mic" | "system";
 export type CaptureState = string; // "off" | "starting" | "on" | an error message
@@ -68,7 +72,9 @@ export interface JtbaApi {
   status(): Promise<AppStatus>;
   onStatus(cb: (s: AppStatus) => void): () => void;
   onError(cb: (msg: string) => void): () => void;
-  templates(): Promise<{ id: string; name: string; description: string }[]>;
+  templates(): Promise<TemplateEntry[]>;
+  saveTemplate(t: Template): Promise<TemplateEntry>;
+  deleteTemplate(id: string): Promise<void>;
   getSettings(): Promise<Settings>;
   setSettings(patch: Partial<Settings>): Promise<Settings>;
   setApiKey(key: string): Promise<void>;

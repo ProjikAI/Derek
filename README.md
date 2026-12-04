@@ -55,6 +55,18 @@ When the meeting ends, the brief and draft email open in a window and are saved 
 
 Use headphones if you can. On speakers, your mic also hears the other side; the app removes those echoes, but headphones are cleaner.
 
+### Templates
+
+The template you pick for a meeting is Derek's checklist: the areas to cover, how much each one matters (1 to 5), the facts to find out in each, and guidance for Claude, such as vocabulary and what to probe. It decides which gaps Derek asks about first and what the brief lists as still open.
+
+Open **Templates** in the main window to:
+
+- **Edit** any template, including the built-in ones. An edited built-in shows **Edited**, and **Reset** brings back the original.
+- **Duplicate** a template to start from it.
+- Make a **New template** from scratch, and **Delete** your own templates.
+
+Templates are saved in `~/Library/Application Support/Derek/templates.json`. Keywords on a fact are used only when there is no Claude key; with a key, Claude reads the descriptions instead.
+
 ## Quick start
 
 Needs Node 20 or later.
@@ -84,7 +96,7 @@ npm run replay -- rate .replay/<run>.json
 npm run replay -- report .replay/*.json
 ```
 
-Inputs: plain `Name: text` lines, Zoom or Teams `.vtt`, or JSON/JSONL. Turn on **Save transcripts for the replay harness** in the app's settings to replay your own meetings; the files are in `~/Library/Application Support/Derek/recordings`. Use `--me "<name>"` if the tool guesses the wrong speaker, `--in-person` for one shared mic, `--prep <file>` for a prep pack and `--brief` to write the brief.
+Inputs: plain `Name: text` lines, Zoom or Teams `.vtt`, or JSON/JSONL. Turn on **Save transcripts for the replay harness** in the app's settings to replay your own meetings; the files are in `~/Library/Application Support/Derek/recordings`. Use `--me "<name>"` if the tool guesses the wrong speaker, `--in-person` for one shared mic, `--prep <file>` for a prep pack and `--brief` to write the brief. To replay with your own templates, add `--template-file ~/Library/Application\ Support/Derek/templates.json --template <id>`, or pass a file holding a single template.
 
 The exit bar from the spec is **more than 50% useful and no more than 10% wrong**. `report` says whether the rated runs pass.
 

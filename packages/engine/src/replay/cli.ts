@@ -12,7 +12,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import { getTemplate, BUILT_IN_TEMPLATES } from "../templates.js";
+import { getTemplate, BUILT_IN_TEMPLATES, validateTemplate } from "../templates.js";
+import type { Template } from "../types.js";
 import type { EngineModels } from "../engine.js";
 import type { PrepItem, Verdict } from "../types.js";
 import { guessMe, parseTranscript } from "./parse.js";
@@ -31,6 +32,7 @@ Transcripts: .txt ("[mm:ss] Name: text" or "Name: text"), .vtt (Zoom or Teams),
 Options for run:
   --me <name>          Your speaker name (default: "Me", or the first speaker)
   --template <id>      ${BUILT_IN_TEMPLATES.map((t) => t.id).join(" | ")} (default: technical)
+  --template-file <f>  a template JSON file, or the app's templates.json (with --template <id> to pick one)
   --models <kind>      heuristic (offline, default) | claude (needs ANTHROPIC_API_KEY or ant auth login)
   --fast-model <id>    Fast loop model (default claude-haiku-5-5)
   --slow-model <id>    Slow loop model (default claude-sonnet-5-5)
@@ -56,7 +58,7 @@ function args(argv: string[]) {
     }
     const k = a.slice(2);
     const next = argv[i + 1];
-    const takesValue = ["me", "template", "models", "speed", "prep", "out", "fast-model", "slow-model", "brief-model"].includes(k);
+    const takesValue = ["me", "template", "template-file", "models", "speed", "prep", "out", "fast-model", "slow-model", "brief-model"].includes(k);
     if (takesValue && next !== undefined) {
       i++;
       if (k === "prep") flags.prep = [...((flags.prep as string[]) ?? []), next];
@@ -80,7 +82,7 @@ async function loadModels(kind: string, f: Record<string, unknown>): Promise<Par
   const extractor = new AnthropicExtractor({ client, model: f["fast-model"] as string | undefined });
   // Preflight with one small call, so a missing key fails once and clearly rather than per turn.
   const { DiscoveryMap } = await import("../map.js");
-  const template = getTemplate((f.template as string) ?? "technical");
+  const template = pickTemplate(f);
   try {
     await extractor.extract({
       template,
@@ -110,7 +112,7 @@ async function cmdRun(file: string, f: Record<string, string | boolean | string[
   if (!transcript.speakers.some((s) => s.toLowerCase() === me.toLowerCase()) && !transcript.events) {
     console.warn(`Warning: speaker "${me}" not found. Speakers: ${transcript.speakers.join(", ")}`);
   }
-  const template = getTemplate((f.template as string) ?? "technical");
+  const template = pickTemplate(f);
   const models = await loadModels((f.models as string) ?? "heuristic", f);
   const prep: PrepItem[] = ((f.prep as string[]) ?? []).map((p, i) => ({
     id: `prep_${i}`,
@@ -245,3 +247,14 @@ main().catch((err) => {
   console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 });
+
+/** --template <id>, optionally from --template-file (one template, or the app's templates.json). */
+function pickTemplate(f: Record<string, unknown>): Template {
+  const file = f["template-file"] as string | undefined;
+  if (!file) return getTemplate((f.template as string) ?? "technical");
+  const raw = JSON.parse(readFileSync(file, "utf8")) as unknown;
+  const list = (Array.isArray((raw as { templates?: unknown[] }).templates) ? (raw as { templates: unknown[] }).templates : [raw]).map(validateTemplate);
+  if (f.template) return getTemplate(f.template as string, list);
+  if (list.length === 1) return list[0]!;
+  throw new Error(`${file} has ${list.length} templates; pick one with --template <id>: ${list.map((t) => t.id).join(", ")}`);
+}

@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld("jtba", {
   onStatus: (cb: (s: unknown) => void) => on("jtba:status", cb),
   onError: (cb: (msg: string) => void) => on("jtba:error", cb),
   templates: () => ipcRenderer.invoke("jtba:templates"),
+  saveTemplate: (t: unknown) => ipcRenderer.invoke("jtba:save-template", t),
+  deleteTemplate: (id: string) => ipcRenderer.invoke("jtba:delete-template", id),
   getSettings: () => ipcRenderer.invoke("jtba:get-settings"),
   setSettings: (patch: unknown) => ipcRenderer.invoke("jtba:set-settings", patch),
   setApiKey: (key: string) => ipcRenderer.invoke("jtba:set-api-key", key),

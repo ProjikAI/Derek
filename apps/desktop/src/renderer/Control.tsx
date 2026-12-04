@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type AppStatus, type SessionRow, type Settings, type WhisperModelId } from "./api.js";
+import type { Template } from "@just-the-ba/engine";
+import { api, type AppStatus, type SessionRow, type Settings, type TemplateEntry, type WhisperModelId } from "./api.js";
+import { blankTemplate, TemplateEditor } from "./TemplateEditor.js";
 
 const MODELS: { id: WhisperModelId; label: string }[] = [
   { id: "base.en", label: "base.en · 148 MB · fast" },
@@ -38,7 +40,8 @@ function Meter({ level, label, state }: { level: number; label: string; state: s
 export function Control() {
   const [st, setSt] = useState<AppStatus>();
   const [settings, setSettings] = useState<Settings>();
-  const [templates, setTemplates] = useState<{ id: string; name: string }[]>([]);
+  const [templates, setTemplates] = useState<TemplateEntry[]>([]);
+  const [editing, setEditing] = useState<{ template: Template; isNew: boolean; source?: TemplateEntry["source"] }>();
   const [sessions, setSessions] = useState<SessionRow[] | undefined>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -77,6 +80,25 @@ export function Control() {
   const save = (patch: Partial<Settings>) => void api().setSettings(patch).then(setSettings);
 
   if (!st || !settings) return <p className="muted pad">Loading…</p>;
+
+  if (editing) {
+    return (
+      <TemplateEditor
+        initial={editing.template}
+        isNew={editing.isNew}
+        source={editing.source}
+        onCancel={() => setEditing(undefined)}
+        onSave={async (t) => {
+          const saved = await api().saveTemplate(editing.isNew ? { ...t, id: "" } : t);
+          setTemplates(await api().templates());
+          if (editing.isNew) setTemplateId(saved.id);
+          setEditing(undefined);
+        }}
+      />
+    );
+  }
+
+  const strip = ({ source: _s, ...t }: TemplateEntry): Template => structuredClone(t);
   const w = st.whisper;
   const whisperOk = !!w.binary && w.modelPresent;
   const live = st.session;
@@ -357,6 +379,75 @@ export function Control() {
           ))}
         </div>
         <p className="muted small">Briefs are saved to {st.exportDir}.</p>
+      </details>
+
+      <details className="card">
+        <summary>
+          <h2>Templates</h2>
+        </summary>
+        <p className="muted small">
+          A template is the checklist Derek works through: the areas to cover, how much each matters, and guidance for Claude. Edit the built-in ones or make your own.
+        </p>
+        <ul className="templates">
+          {templates.map((t) => (
+            <li key={t.id}>
+              <div className="tpl-text">
+                <div className="tpl-name">
+                  {t.name}
+                  <span className={`badge badge-${t.source}`}>{t.source === "built-in" ? "Built-in" : t.source === "edited" ? "Edited" : "Yours"}</span>
+                  {settings.defaultTemplate === t.id && <span className="badge">Default</span>}
+                </div>
+                <div className="muted small">
+                  {t.dimensions.length} areas · {t.dimensions.reduce((n, d) => n + d.slots.length, 0)} things to find out
+                  {t.description ? ` · ${t.description}` : ""}
+                </div>
+              </div>
+              <div className="tpl-actions">
+                <button className="link" disabled={!!live} onClick={() => setEditing({ template: strip(t), isNew: false, source: t.source })}>
+                  Edit
+                </button>
+                <button className="link" onClick={() => setEditing({ template: { ...strip(t), id: "", name: `${t.name} (copy)` }, isNew: true })}>
+                  Duplicate
+                </button>
+                {t.source === "edited" && (
+                  <button
+                    className="link"
+                    onClick={() =>
+                      void run(async () => {
+                        if (!confirm(`Reset "${t.name}" to the original? Your changes to it will be lost.`)) return;
+                        await api().deleteTemplate(t.id);
+                        setTemplates(await api().templates());
+                      })
+                    }
+                  >
+                    Reset
+                  </button>
+                )}
+                {t.source === "custom" && (
+                  <button
+                    className="link bad"
+                    onClick={() =>
+                      void run(async () => {
+                        if (!confirm(`Delete "${t.name}"? Past meetings keep their briefs.`)) return;
+                        await api().deleteTemplate(t.id);
+                        setTemplates(await api().templates());
+                        setSettings(await api().getSettings());
+                        if (templateId === t.id) setTemplateId(undefined);
+                      })
+                    }
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="row">
+          <button className="btn" onClick={() => setEditing({ template: blankTemplate(), isNew: true })}>
+            + New template
+          </button>
+        </div>
       </details>
 
       <details
