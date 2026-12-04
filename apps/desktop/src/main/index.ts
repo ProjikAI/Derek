@@ -139,8 +139,21 @@ function getStore(): FileStore {
 function whisperConfig(s: Settings): { binary?: string; model: string; modelId: WhisperModelId } {
   const modelId = s.whisper.model in WHISPER_MODELS ? s.whisper.model : "base.en";
   const model = process.env.JTBA_WHISPER_MODEL || modelPath(userFile("models"), modelId);
-  const binary = findWhisperServer(process.env.JTBA_WHISPER_BIN || s.whisper.binary || undefined);
+  const binary = findWhisperServer(process.env.JTBA_WHISPER_BIN || s.whisper.binary || undefined, { bundled: bundledWhisperDirs() });
   return { binary, model, modelId };
+}
+
+/** The whisper-server shipped with the app (Windows builds), or fetched into vendor/ when developing. */
+function bundledWhisperDirs(): string[] {
+  return app.isPackaged
+    ? [path.join(process.resourcesPath, "whisper")]
+    : [path.join(app.getAppPath(), "vendor", "whisper", `${process.platform}-${process.arch}`)];
+}
+
+function missingWhisperMessage(): string {
+  if (isMac) return "whisper-server is not installed. In Terminal run: brew install whisper-cpp";
+  if (process.platform === "win32") return "Speech to text is missing from this copy of Derek. Reinstall Derek, or choose whisper-server.exe under Setup.";
+  return "whisper-server is not installed. Install whisper.cpp, or choose whisper-server under Setup.";
 }
 
 /** Start (or restart, after a settings change) the local whisper-server. */
@@ -150,7 +163,7 @@ async function ensureWhisper(): Promise<WhisperServer> {
   if (!cfg.binary) {
     whisperState = { state: "missing-binary" };
     pushStatus();
-    throw new Error("whisper-server is not installed. In Terminal run: brew install whisper-cpp");
+    throw new Error(missingWhisperMessage());
   }
   if (!isGgmlModel(cfg.model)) {
     whisperState = { state: "missing-model" };
@@ -355,6 +368,8 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
       const ok = await systemPreferences.askForMediaAccess("microphone");
       if (!ok) throw new Error("Microphone access is off. Turn it on in System Settings → Privacy & Security → Microphone.");
     }
+  } else if (process.platform === "win32" && systemPreferences.getMediaAccessStatus("microphone") === "denied") {
+    throw new Error("Microphone access is off. Turn it on in Settings → Privacy & security → Microphone, including \"Let desktop apps access your microphone\".");
   }
 
   const client = opts.client?.trim() || undefined;
@@ -679,7 +694,11 @@ function registerIpc(): void {
   });
   ipcMain.handle("jtba:cancel-download", () => download?.abort.abort());
   ipcMain.handle("jtba:choose-whisper-server", async () => {
-    const r = await dialog.showOpenDialog({ title: "Choose whisper-server", properties: ["openFile", "showHiddenFiles"] });
+    const r = await dialog.showOpenDialog({
+      title: "Choose whisper-server",
+      properties: ["openFile", "showHiddenFiles"],
+      ...(process.platform === "win32" ? { filters: [{ name: "Programs", extensions: ["exe"] }] } : {}),
+    });
     if (r.canceled || !r.filePaths[0]) return loadSettings();
     const next = saveSettings({ whisper: { ...loadSettings().whisper, binary: r.filePaths[0] } });
     whisperState = { state: "stopped" };
@@ -738,6 +757,7 @@ function registerIpc(): void {
   });
   ipcMain.handle("jtba:open-log", () => shell.openPath(userFile("logs", "main.log")));
   ipcMain.handle("jtba:open-privacy", (_e, which: "microphone" | "screen") => {
+    if (process.platform === "win32") return which === "microphone" ? shell.openExternal("ms-settings:privacy-microphone") : undefined;
     if (!isMac) return;
     const pane = which === "microphone" ? "Privacy_Microphone" : "Privacy_ScreenCapture";
     return shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`);

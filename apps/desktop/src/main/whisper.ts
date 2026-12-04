@@ -18,13 +18,21 @@ export type WhisperModelId = keyof typeof WHISPER_MODELS;
 
 const MODEL_BASE_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/";
 
-/** Where whisper-server usually lives on a Mac (Homebrew on Apple Silicon and Intel). */
-export function findWhisperServer(custom?: string): string | undefined {
-  const names = ["whisper-server", "whisper-cpp-server"];
+/**
+ * Where to find whisper-server: a path the user chose, then the copy bundled with the app
+ * (the Windows build ships one), then Homebrew on a Mac, then PATH.
+ */
+export function findWhisperServer(
+  custom?: string,
+  opts: { bundled?: string[]; platform?: NodeJS.Platform; pathEnv?: string } = {},
+): string | undefined {
+  const platform = opts.platform ?? process.platform;
+  const win = platform === "win32";
+  const names = win ? ["whisper-server.exe"] : ["whisper-server", "whisper-cpp-server"];
   const dirs = [
-    "/opt/homebrew/bin",
-    "/usr/local/bin",
-    ...(process.env.PATH ?? "").split(path.delimiter).filter(Boolean),
+    ...(opts.bundled ?? []),
+    ...(platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin"] : []),
+    ...(opts.pathEnv ?? process.env.PATH ?? "").split(path.delimiter).filter(Boolean),
   ];
   const candidates = [...(custom ? [custom] : []), ...dirs.flatMap((d) => names.map((n) => path.join(d, n)))];
   return candidates.find((p) => {
@@ -34,6 +42,18 @@ export function findWhisperServer(custom?: string): string | undefined {
       return false;
     }
   });
+}
+
+/** Windows reports a missing DLL (here, the Visual C++ runtime) as this exit status. */
+const STATUS_DLL_NOT_FOUND = 0xc0000135;
+
+export const VC_RUNTIME_URL = "https://aka.ms/vs/17/release/vc_redist.x64.exe";
+
+export function exitMessage(code: number | null, sig: NodeJS.Signals | null): string {
+  if (code !== null && code >>> 0 === STATUS_DLL_NOT_FOUND) {
+    return `Speech to text could not start because the Microsoft Visual C++ runtime is missing. Install it from ${VC_RUNTIME_URL}, then try again.`;
+  }
+  return `whisper-server exited (${sig ?? code})`;
 }
 
 /** True if the file looks like a whisper.cpp ggml model (magic "ggml", little-endian). */
@@ -167,7 +187,7 @@ export class WhisperServer {
     proc.stdout?.on("data", onLine);
     proc.stderr?.on("data", onLine);
     proc.on("exit", (code, sig) => {
-      this.exitError = `whisper-server exited (${sig ?? code})`;
+      this.exitError = exitMessage(code, sig);
       if (this.proc === proc) {
         this.proc = undefined;
         this.ready = undefined;

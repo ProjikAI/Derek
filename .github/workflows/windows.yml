@@ -1,0 +1,48 @@
+# Builds the Windows installer on a Windows machine, checks that the bundled speech-to-text
+# engine starts there, and attaches the installer to the run (Actions → this run → Artifacts).
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package:win
+
+      - name: Check the bundled whisper-server starts
+        shell: pwsh
+        run: |
+          $res = "apps/desktop/release/win-unpacked/resources/whisper"
+          Invoke-WebRequest "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin" -OutFile tiny.bin
+          $p = Start-Process "$res/whisper-server.exe" -ArgumentList "-m","tiny.bin","--host","127.0.0.1","--port","8399" -PassThru -NoNewWindow
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+            Start-Sleep 1
+            if ($p.HasExited) { throw "whisper-server exited with code $($p.ExitCode)" }
+            try { $ok = (Invoke-WebRequest "http://127.0.0.1:8399/health" -UseBasicParsing).StatusCode -eq 200 } catch {}
+          }
+          Stop-Process $p
+          if (-not $ok) { throw "whisper-server did not become ready" }
+          Write-Host "whisper-server is ready"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Derek-Windows-installer
+          path: apps/desktop/release/Derek-Setup-*.exe
+          if-no-files-found: error

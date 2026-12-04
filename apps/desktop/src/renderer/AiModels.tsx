@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type AiStatus, type ProviderStatus, type Role } from "./api.js";
+import { keyStore, thisDevice } from "./platform.js";
 
 const ROLES: { role: Role; title: string; help: string }[] = [
   { role: "fast", title: "Live notes", help: "Reads every turn as it is said. Pick a fast, cheap model." },
@@ -99,7 +100,7 @@ export function AiModels({ ai, busy, run }: Props) {
               ) : t?.state === "error" ? (
                 <p className="small bad-text">{t.error}</p>
               ) : r.local ? (
-                <p className="small muted">Runs on this Mac.</p>
+                <p className="small muted">Runs on {thisDevice()}.</p>
               ) : null}
             </div>
           );
@@ -134,8 +135,8 @@ export function AiModels({ ai, busy, run }: Props) {
           </button>
         </div>
         <p className="muted small">
-          Ollama and LM Studio run models on this Mac, so nothing leaves it. Clients on the local-only list use only those; jobs set to a cloud
-          provider fall back to the offline rules for them. Keys are kept in your Keychain.
+          Ollama and LM Studio run models on {thisDevice()}, so nothing leaves it. Clients on the local-only list use only those; jobs set to a
+          cloud provider fall back to the offline rules for them. Keys are kept in {keyStore()}.
         </p>
       </div>
     </div>
@@ -189,7 +190,7 @@ function ProviderCard({
     <div className="provider">
       <div className="row between">
         <div>
-          <b>{p.name}</b> {p.local && <span className="badge yours">On this Mac</span>}
+          <b>{p.name}</b> {p.local && <span className="badge yours">On {thisDevice()}</span>}
           {p.name !== p.label && <span className="muted small"> · {p.label}</span>}
         </div>
         <button
@@ -216,7 +217,7 @@ function ProviderCard({
 
       {p.keyState === "saved" ? (
         <div className="row small">
-          <span className="muted">Key saved in your Keychain.</span>
+          <span className="muted">Key saved in {keyStore()}.</span>
           <button className="link" onClick={() => void run(() => api().clearProviderKey(p.id))}>
             Remove key
           </button>

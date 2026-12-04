@@ -13,7 +13,9 @@
     "package": "npm run build && electron-builder --mac --dir",
     "package:zip": "npm run build && electron-builder --mac zip",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fetch:whisper": "node scripts/fetch-whisper.mjs",
+    "package:win": "npm run build && node scripts/fetch-whisper.mjs && electron-builder --win nsis --x64"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -58,7 +60,36 @@
       },
       "icon": "build/icon.png"
     },
-    "electronVersion": "43.9.0"
+    "electronVersion": "43.9.0",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "vendor/whisper/win32-x64",
+          "to": "whisper"
+        },
+        {
+          "from": "vendor/vcredist",
+          "to": "vcredist"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh",
+      "artifactName": "Derek-Setup-${version}.exe",
+      "shortcutName": "Derek"
+    }
   },
   "author": "David Baxter",
   "dependencies": {

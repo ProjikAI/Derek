@@ -3,6 +3,7 @@ import type { Template } from "@just-the-ba/engine";
 import { api, type AppStatus, type ContextDoc, type SessionRow, type Settings, type TemplateEntry, type WhisperModelId } from "./api.js";
 import { MeetingContext } from "./MeetingContext.js";
 import { AiModels } from "./AiModels.js";
+import { setPlatform, thisDevice } from "./platform.js";
 import { blankTemplate, TemplateEditor } from "./TemplateEditor.js";
 
 const MODELS: { id: WhisperModelId; label: string }[] = [
@@ -106,7 +107,9 @@ export function Control() {
   const w = st.whisper;
   const whisperOk = !!w.binary && w.modelPresent;
   const live = st.session;
+  setPlatform(st.platform);
   const isMac = st.platform === "darwin";
+  const isWin = st.platform === "win32";
 
   const start = (simulate?: string) =>
     run(async () => {
@@ -159,6 +162,9 @@ export function Control() {
                 Open settings
               </button>
             </p>
+          )}
+          {st.capture.system !== "on" && st.capture.system !== "starting" && !isMac && (
+            <p className="hint">No call audio. Derek hears what plays on your default speakers or headset: check your call app uses that device, then start again.</p>
           )}
           {st.stats && (
             <p className="muted small">
@@ -257,14 +263,20 @@ export function Control() {
         <div className="check">
           <Dot ok={!!w.binary} />
           <div className="check-body">
-            <div className="check-title">Whisper (speech to text, on this Mac)</div>
+            <div className="check-title">Whisper (speech to text, on {thisDevice()})</div>
             {w.binary ? (
               <div className="muted small mono">{w.binary}</div>
             ) : (
               <>
-                <p className="small">
-                  Install it once in Terminal: <code>brew install whisper-cpp</code>
-                </p>
+                {isMac ? (
+                  <p className="small">
+                    Install it once in Terminal: <code>brew install whisper-cpp</code>
+                  </p>
+                ) : isWin ? (
+                  <p className="small">Speech to text comes with Derek but is missing from this copy. Reinstall Derek, or choose whisper-server.exe.</p>
+                ) : (
+                  <p className="small">Install whisper.cpp, then choose its whisper-server program.</p>
+                )}
                 <div className="row">
                   <button className="btn" onClick={() => void api().status().then(setSt)}>
                     Check again
@@ -313,7 +325,7 @@ export function Control() {
               </div>
             )}
             {st.downloadError && <p className="bad small">Download failed: {st.downloadError}</p>}
-            {w.modelPresent && <div className="muted small">Downloaded. Audio never leaves this Mac.</div>}
+            {w.modelPresent && <div className="muted small">Downloaded. Audio never leaves {thisDevice()}.</div>}
           </div>
         </div>
 
@@ -337,6 +349,22 @@ export function Control() {
           </div>
         </div>
 
+        {isWin && (
+          <div className="check">
+            <Dot ok={st.capture.mic === "on"} warn />
+            <div className="check-body">
+              <div className="check-title">Permissions</div>
+              <p className="muted small">
+                If Derek can't hear you, turn on <b>Microphone access</b> and <b>Let desktop apps access your microphone</b> in Windows settings, then start again.
+              </p>
+              <div className="row">
+                <button className="btn" onClick={() => void api().openPrivacy("microphone")}>
+                  Microphone settings
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {isMac && (
           <div className="check">
             <Dot ok={st.capture.mic === "on" && st.capture.system === "on"} warn />
@@ -390,7 +418,7 @@ export function Control() {
           <input type="number" min={1} value={settings.idleEndMinutes} onChange={(e) => save({ idleEndMinutes: Math.max(1, Number(e.target.value) || 1) })} />
         </label>
         <label className="field">
-          Local-only clients, one per line <span className="muted">(only models on this Mac are used)</span>
+          Local-only clients, one per line <span className="muted">(only models on {thisDevice()} are used)</span>
           <textarea
             rows={3}
             defaultValue={settings.localOnlyClients.join("\n")}

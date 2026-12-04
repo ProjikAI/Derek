@@ -2,11 +2,11 @@
 
 During a discovery call, shows **one** well-timed question to ask next. After the call, writes a discovery brief and a follow-up email.
 
-Derek is a small Mac app (this repo is Just-the-BA). It listens to your microphone and to the call's audio, and transcribes both on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). An AI model of your choice reads the transcript and suggests questions: Claude, OpenAI, Gemini, or most other providers, or a model running on your Mac with Ollama or LM Studio. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than a key for your AI provider.
+Derek is a small app for Mac and Windows (this repo is Just-the-BA). It listens to your microphone and to the call's audio, and transcribes both on your computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). An AI model of your choice reads the transcript and suggests questions: Claude, OpenAI, Gemini, or most other providers, or a model running on your Mac with Ollama or LM Studio. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than a key for your AI provider.
 
 | Path | What it is |
 |---|---|
-| `apps/desktop` | The Mac app (Electron): audio capture, local Whisper transcription, windows, hotkeys, settings. |
+| `apps/desktop` | The desktop app for Mac and Windows (Electron): audio capture, local Whisper transcription, windows, hotkeys, settings. |
 | `packages/engine` | The question engine: discovery map, fast loop (facts and gap signals), slow loop (questions), code gate, brief writer, storage, and the replay harness. No Electron. |
 | `packages/panel` | The React ask-next panel (question, coverage chips, transcript) and the brief view, plus a browser demo. |
 | `fixtures/transcripts` | Fictional meetings for replay and tests. |
@@ -34,6 +34,19 @@ Then, in the app:
 To try it without a meeting, click **Try with a recording…** and choose an audio file of a conversation. It plays as the other side of the call.
 
 To run from source instead of building the app, use `npm run app`. macOS then gives the permissions to your terminal app (Terminal, iTerm, VS Code), not to "Derek".
+
+## Install on Windows
+
+Derek's Windows installer includes the speech-to-text engine (whisper.cpp's `whisper-server`), so there is nothing else to install. It needs Windows 10 or 11, 64-bit, on an Intel or AMD processor.
+
+**Get the installer.** Either:
+
+- **From GitHub Actions.** Every push builds it on a Windows machine. Open the repo's **Actions** tab, then **Windows installer**, then the latest run, and download **Derek-Windows-installer** under Artifacts. You can also start a run there with **Run workflow**.
+- **Build it yourself on a Windows PC** with Node 20 or later: `git clone <this repo> Just-the-BA`, `cd Just-the-BA`, `npm install`, `npm run package:win`. The installer is `apps\desktop\release\Derek-Setup-<version>.exe`. (Building on a Mac or Linux also needs Wine.)
+
+**Install.** Run `Derek-Setup-<version>.exe`. The installer isn't signed, so Windows SmartScreen says it "protected your PC": click **More info**, then **Run anyway**. If the PC lacks the Microsoft Visual C++ runtime that speech to text needs, the installer adds it. (If it was built without the runtime and it is missing, Derek says so and links to Microsoft's download.)
+
+Then set it up as on a Mac: download the speech model, add an AI provider, and start a meeting. Windows doesn't ask about call audio: Derek hears whatever plays on your default speakers or headset, so make sure your call app uses that device. If Derek can't hear you, open **Settings → Privacy & security → Microphone** and turn on **Let desktop apps access your microphone**. Keys and transcripts are encrypted with Windows' own protection for your account.
 
 If you used the app before it was renamed, Derek moves your settings and downloaded model across on first launch. Re-enter your API key and allow the Microphone and Screen & System Audio Recording permissions again for **Derek** (macOS ties both to the app's name). You can then remove the old "Just the BA" app and its entries in those permission lists.
 
@@ -106,7 +119,7 @@ npm test          # engine, panel and app tests
 npm run typecheck
 npm run build
 npm run demo      # plays a fixture through the engine in the browser panel
-npm run app       # builds and runs the Mac app from source
+npm run app       # builds and runs the app from source
 ```
 
 ## Replay harness (phase 0)
@@ -209,5 +222,6 @@ WHISPER_SERVER_BIN=... WHISPER_MODEL=... apps/desktop/test/e2e/run.sh
 ### Not yet verified
 
 - **On a Mac.** System audio capture, the permission prompts, the packaged app and its signing all need a first run on your Mac.
+- **On Windows.** The Windows app and the bundled speech-to-text engine build from Linux, but the installer, system audio capture, the microphone and a full meeting need a first run on a Windows PC. The GitHub Actions build checks that the bundled `whisper-server` starts on Windows.
 - **A live call to a real model.** No API key or model server was available here. The Claude path is tested against a fake client, and the OpenAI-compatible path against a fake server, including a full meeting in the app.
 - Whether `brew install whisper-cpp` puts `whisper-server` on your PATH. If the app can't find it, use **Choose whisper-server…** in Setup.

@@ -17,7 +17,8 @@
     "replay": "tsx packages/engine/src/replay/cli.ts",
     "demo": "npm run dev -w @just-the-ba/panel",
     "app": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run dev -w just-the-ba",
-    "package:mac": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run package -w just-the-ba"
+    "package:mac": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run package -w just-the-ba",
+    "package:win": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run package:win -w just-the-ba"
   },
   "engines": {
     "node": ">=20"
