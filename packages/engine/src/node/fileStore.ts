@@ -10,6 +10,8 @@ import { plainCipher } from "./cipher.js";
 export class FileStore implements SessionStore {
   private cache = new Map<string, Map<string, StoredRecord>>();
   private dirty = new Set<string>();
+  /** Session files that could not be decrypted: left alone, and skipped by every read. */
+  private unreadable = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -30,7 +32,15 @@ export class FileStore implements SessionStore {
     m = new Map();
     const f = this.file(sessionId);
     if (existsSync(f)) {
-      const rows = JSON.parse(this.cipher.decrypt(readFileSync(f, "utf8"))) as StoredRecord[];
+      let rows: StoredRecord[];
+      try {
+        rows = JSON.parse(this.cipher.decrypt(readFileSync(f, "utf8"))) as StoredRecord[];
+      } catch {
+        // Sealed with another key (e.g. a lost Keychain item) or damaged. Skip it rather than
+        // break every listing, and never overwrite it.
+        this.unreadable.add(sessionId);
+        return new Map();
+      }
       for (const r of rows) m.set(`${r.kind}:${r.id}`, r);
     }
     this.cache.set(sessionId, m);
@@ -38,7 +48,9 @@ export class FileStore implements SessionStore {
   }
 
   put<T>(kind: RecordKind, id: string, sessionId: string, owner: string, data: T): void {
-    this.load(sessionId).set(`${kind}:${id}`, { kind, id, sessionId, owner, updatedAt: this.now(), data: JSON.parse(JSON.stringify(data)) });
+    const rows = this.load(sessionId);
+    if (this.unreadable.has(sessionId)) throw new Error(`Session ${sessionId} is stored under another key and cannot be changed.`);
+    rows.set(`${kind}:${id}`, { kind, id, sessionId, owner, updatedAt: this.now(), data: JSON.parse(JSON.stringify(data)) });
     this.dirty.add(sessionId);
     this.timer ??= setTimeout(() => this.flush(), 250);
   }
@@ -72,7 +84,7 @@ export class FileStore implements SessionStore {
     const onDisk = readdirSync(this.dir)
       .filter((f) => f.endsWith(".qp"))
       .map((f) => f.slice(0, -3));
-    return [...new Set([...onDisk, ...this.cache.keys()])];
+    return [...new Set([...onDisk, ...this.cache.keys()])].filter((sid) => !this.unreadable.has(sid));
   }
 
   async sessions<T>(): Promise<T[]> {
@@ -86,12 +98,13 @@ export class FileStore implements SessionStore {
   async deleteSession(sessionId: string): Promise<void> {
     this.cache.delete(sessionId);
     this.dirty.delete(sessionId);
+    this.unreadable.delete(sessionId);
     rmSync(this.file(sessionId), { force: true });
   }
 
   async purgeBefore(cutoff: number): Promise<number> {
     let n = 0;
-    for (const sid of this.sessionIds()) {
+    for (const sid of new Set([...this.sessionIds(), ...this.unreadable])) {
       const rows = [...this.load(sid).values()];
       const last = rows.length ? Math.max(...rows.map((r) => r.updatedAt)) : existsSync(this.file(sid)) ? statSync(this.file(sid)).mtimeMs : 0;
       if (last < cutoff) {

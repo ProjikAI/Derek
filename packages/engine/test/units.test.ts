@@ -218,6 +218,24 @@ describe("stores", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it("skips a meeting file sealed with another key instead of failing every listing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "qp-"));
+    try {
+      const old = new FileStore(dir, new AesGcmCipher(AesGcmCipher.generateKey()));
+      old.put("session", "old", "old", "me", { id: "old", client: "Acme" });
+      old.flush();
+      const s = new FileStore(dir, new AesGcmCipher(AesGcmCipher.generateKey()));
+      s.put("session", "new", "new", "me", { id: "new", client: "Acme" });
+      expect(await s.sessions()).toEqual([{ id: "new", client: "Acme" }]);
+      expect(await s.get("brief", "old")).toBeUndefined();
+      expect((await carriedOverQuestions(s, "acme")).open).toEqual([]);
+      expect(() => s.put("segment", "old:1", "old", "me", {})).toThrow(/another key/);
+      expect(readFileSync(join(dir, "old.qp"), "utf8").length).toBeGreaterThan(0);
+      expect(await s.purgeBefore(Date.now() + 60_000)).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it("works over a SQLite-like database", async () => {
     // A tiny in-memory stand-in implementing just the statements SqliteStore issues.
     const rows: Record<string, { kind: string; id: string; session_id: string; updated_at: number; data: string }> = {};

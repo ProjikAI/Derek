@@ -156,7 +156,9 @@ export function clearApiKey(): void {
 /** The data-at-rest key for meeting records. */
 export function loadCipher(): AesGcmCipher {
   // Automated end-to-end test on a machine with no keychain: a throwaway key held in memory.
-  if (process.env.JTBA_E2E_OUT && !safeStorage.isEncryptionAvailable()) return new AesGcmCipher(AesGcmCipher.generateKey());
+  if (process.env.JTBA_E2E_OUT && !safeStorage.isEncryptionAvailable()) {
+    return new AesGcmCipher(process.env.JTBA_E2E_RECORDS_KEY || AesGcmCipher.generateKey());
+  }
   if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is unavailable: refusing to store transcripts unencrypted.");
   let key = readSealed("records.key");
   if (!key) {
