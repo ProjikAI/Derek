@@ -29,7 +29,7 @@
 
   <g clip-path="url(#tile)">
     <!-- soft light behind the head -->
-    <circle cx="500" cy="470" r="330" fill="#ffffff" opacity="0.08"/>
+    <circle cx="512" cy="454" r="330" fill="#ffffff" opacity="0.08"/>
 
     <!-- shoulders: navy jacket, white shirt -->
     <path d="M190 960 C200 800 300 730 420 712 L604 712 C724 730 824 800 834 960 Z" fill="#203a6b"/>
