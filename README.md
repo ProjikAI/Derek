@@ -2,7 +2,7 @@
 
 During a discovery call, shows **one** well-timed question to ask next. After the call, writes a discovery brief and a follow-up email.
 
-Derek is a small Mac app (this repo is Just-the-BA). It listens to your microphone and to the call's audio, and transcribes both on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Claude reads the transcript and suggests questions. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than an Anthropic API key.
+Derek is a small Mac app (this repo is Just-the-BA). It listens to your microphone and to the call's audio, and transcribes both on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). An AI model of your choice reads the transcript and suggests questions: Claude, OpenAI, Gemini, or most other providers, or a model running on your Mac with Ollama or LM Studio. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than a key for your AI provider.
 
 | Path | What it is |
 |---|---|
@@ -28,14 +28,14 @@ open apps/desktop/release/mac-arm64  # drag "Derek" into Applications, then open
 Then, in the app:
 
 1. **Speech model**: click **Download** (base.en, 148 MB). Use small.en for better accuracy on Apple Silicon.
-2. **Claude API key**: paste your key and click **Save**. It is stored in your Keychain.
+2. **AI models**: open **AI models**, paste your Anthropic key and click **Save key**, or add another provider (see below). Keys are stored in your Keychain.
 3. **Start meeting**. macOS asks for the **Microphone** and for **Screen & System Audio Recording**. Allow both. If macOS asks you to quit and reopen the app, do that, then start again.
 
 To try it without a meeting, click **Try with a recording…** and choose an audio file of a conversation. It plays as the other side of the call.
 
 To run from source instead of building the app, use `npm run app`. macOS then gives the permissions to your terminal app (Terminal, iTerm, VS Code), not to "Derek".
 
-If you used the app before it was renamed, Derek moves your settings and downloaded model across on first launch. Re-enter your Claude API key and allow the Microphone and Screen & System Audio Recording permissions again for **Derek** (macOS ties both to the app's name). You can then remove the old "Just the BA" app and its entries in those permission lists.
+If you used the app before it was renamed, Derek moves your settings and downloaded model across on first launch. Re-enter your API key and allow the Microphone and Screen & System Audio Recording permissions again for **Derek** (macOS ties both to the app's name). You can then remove the old "Just the BA" app and its entries in those permission lists.
 
 ### During a meeting
 
@@ -55,20 +55,36 @@ When the meeting ends, the brief and draft email open in a window and are saved 
 
 Use headphones if you can. On speakers, your mic also hears the other side; the app removes those echoes, but headphones are cleaner.
 
+### AI models
+
+Derek uses AI for three jobs, and each can use a different provider and model:
+
+| Job | When | Pick |
+|---|---|---|
+| **Live notes** | Every turn, as it is said | A fast, cheap model |
+| **Questions** | About every 30 seconds; also turns a position description into a checklist | A model with good judgement |
+| **Brief** | Once, after the meeting | Your best model |
+
+Providers: **Anthropic** (the default), **OpenAI**, **Google Gemini**, **OpenRouter** (hundreds of models behind one key), **Groq**, **Mistral**, **DeepSeek**, **xAI**, **Together**, **Fireworks**, **Ollama** and **LM Studio** (models on your Mac), and **any other OpenAI-compatible server** by address (vLLM, LiteLLM, a company gateway). Add one under **Add a provider**, save its key, then choose it for a job. The model box lists the provider's models; you can also type any model id. **Test** sends one small request to check the key, the model and structured output.
+
+The model needs to return JSON reliably. Derek asks for strict JSON-schema output, and steps down to plain JSON for servers without it. Small local models may struggle with the questions and brief; if a call fails, Derek uses its offline rules for that call and carries on.
+
+For a client on the local-only list, only providers on your Mac (Ollama, LM Studio, or a server at `localhost`) are used; jobs set to a cloud provider use the offline rules.
+
 ### Context before the meeting
 
 The **Before the meeting** part of the New meeting card gives Derek what is already known, so it asks about the gaps instead of what you have already been told.
 
-- **Attach documents** (PDF, Word, text, Markdown, HTML, email) or **Paste text**: a client's brief, an RFP, an email thread, your own notes. Derek reads them as the meeting starts. Facts they settle are marked known on the map and never asked for, and Claude keeps the documents in mind when it picks questions and writes the brief. A scanned PDF has no text to read; paste the text instead.
-- **Pick up from earlier meetings**: when you enter a client you have met before, Derek offers to pick up from the last three meetings with them. Facts answered then are marked known from the start, their briefs go to Claude as background, and unanswered questions come back under "From the last meeting". Untick the box to start fresh.
+- **Attach documents** (PDF, Word, text, Markdown, HTML, email) or **Paste text**: a client's brief, an RFP, an email thread, your own notes. Derek reads them as the meeting starts. Facts they settle are marked known on the map and never asked for, and the AI keeps the documents in mind when it picks questions and writes the brief. A scanned PDF has no text to read; paste the text instead.
+- **Pick up from earlier meetings**: when you enter a client you have met before, Derek offers to pick up from the last three meetings with them. Facts answered then are marked known from the start, their briefs go to the AI as background, and unanswered questions come back under "From the last meeting". Untick the box to start fresh.
 
 **Job interviews.** Pick the **Job interview** template, put the candidate's name in Client and attach the position description. Derek turns its requirements into a checklist (a "From <document>" area at the top), prompts you for an example against each one, and the interview notes list every requirement as covered, touched on or not covered, with links to the transcript. It never suggests hiring or rejecting. Any template can work this way: in the template editor, set **Documents attached before a meeting are** to **A checklist**.
 
-For a client on the local-only list, nothing goes to Claude: documents are read on your Mac with the offline rules.
+For a client on the local-only list, nothing goes to a cloud provider: documents are read on your Mac, by a local model if you have one, otherwise with the offline rules.
 
 ### Templates
 
-The template you pick for a meeting is Derek's checklist: the areas to cover, how much each one matters (1 to 5), the facts to find out in each, and guidance for Claude, such as vocabulary and what to probe. It decides which gaps Derek asks about first and what the brief lists as still open.
+The template you pick for a meeting is Derek's checklist: the areas to cover, how much each one matters (1 to 5), the facts to find out in each, and guidance for the AI, such as vocabulary and what to probe. It decides which gaps Derek asks about first and what the brief lists as still open.
 
 Open **Templates** in the main window to:
 
@@ -78,7 +94,7 @@ Open **Templates** in the main window to:
 
 Every brief ends with a **Checklist**: each area's items, marked covered, touched on, known before the meeting, or not covered.
 
-Templates are saved in `~/Library/Application Support/Derek/templates.json`. Keywords on a fact are used only when there is no Claude key; with a key, Claude reads the descriptions instead.
+Templates are saved in `~/Library/Application Support/Derek/templates.json`. Keywords on a fact are used only by the offline rules; an AI model reads the descriptions instead.
 
 ## Quick start
 
@@ -104,6 +120,11 @@ npm run replay -- run fixtures/transcripts/ai-onboarding.txt --template ai-deliv
 # Claude models, paced at 4x real time:
 npm run replay -- run fixtures/transcripts/fractional-cto.txt --models claude --template fractional-cto --realtime --speed 4
 
+# Any other provider: OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY and so on, or a local server:
+npm run replay -- run fixtures/transcripts/ai-onboarding.txt --models groq --model <model-id>
+npm run replay -- run fixtures/transcripts/ai-onboarding.txt --models ollama --fast-model <small> --slow-model <big> --brief-model <big>
+npm run replay -- run fixtures/transcripts/ai-onboarding.txt --models custom --base-url http://localhost:8000/v1 --model <id>
+
 # Rate the shown questions (useful / obvious / wrong / late), then report:
 npm run replay -- rate .replay/<run>.json
 npm run replay -- report .replay/*.json
@@ -113,7 +134,7 @@ Inputs: plain `Name: text` lines, Zoom or Teams `.vtt`, or JSON/JSONL. Turn on *
 
 The exit bar from the spec is **more than 50% useful and no more than 10% wrong**. `report` says whether the rated runs pass.
 
-### Credentials for `--models claude`
+### Credentials
 
 ```bash
 ant auth login    # or set ANTHROPIC_API_KEY
@@ -121,7 +142,7 @@ ant auth login    # or set ANTHROPIC_API_KEY
 
 Without credentials, `--models claude` stops with a clear message. Use `--models heuristic` to run offline.
 
-Default models: fast loop `claude-haiku-5-5`, questions `claude-sonnet-5-5`, brief `claude-opus-5-5`. Override them with `--fast-model`, `--slow-model` and `--brief-model`.
+Default Claude models: fast loop `claude-haiku-5-5`, questions `claude-sonnet-5-5`, brief `claude-opus-5-5`. Override them with `--fast-model`, `--slow-model` and `--brief-model`, or `--model` for all three. Other providers read their usual key variable (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, ...) or the one named by `--api-key-env`, and need a model id.
 
 ## How the engine decides
 
@@ -134,7 +155,7 @@ Default models: fast loop `claude-haiku-5-5`, questions `claude-sonnet-5-5`, bri
   - drops questions for answered slots, repeats and dismissed questions;
   - expires late questions after two of their turns or 2 minutes.
 - **Before you leave**: in the last 10 minutes, lists pinned questions, carried-over questions, then the biggest gaps.
-- If a Claude call fails or is too slow, the engine falls back to the offline rules for that call.
+- If a model call fails or is too slow, the engine falls back to the offline rules for that call.
 
 ## Privacy
 
@@ -188,5 +209,5 @@ WHISPER_SERVER_BIN=... WHISPER_MODEL=... apps/desktop/test/e2e/run.sh
 ### Not yet verified
 
 - **On a Mac.** System audio capture, the permission prompts, the packaged app and its signing all need a first run on your Mac.
-- **A live Claude call.** No API key was available here; the Claude path is tested against a fake client only.
+- **A live call to a real model.** No API key or model server was available here. The Claude path is tested against a fake client, and the OpenAI-compatible path against a fake server, including a full meeting in the app.
 - Whether `brew install whisper-cpp` puts `whisper-server` on your PATH. If the app can't find it, use **Choose whisper-server…** in Setup.

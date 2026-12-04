@@ -33,24 +33,25 @@ import {
   type PanelState,
   type PrepItem,
   type Session,
+  type ProviderKind,
   type TranscriptEvent,
 } from "@just-the-ba/engine";
-import { AnthropicBriefWriter, AnthropicExtractor, AnthropicQuestioner, AnthropicRequirements } from "@just-the-ba/engine/anthropic";
 import { FileStore } from "@just-the-ba/engine/node";
 import { LiveTranscriber, type TranscriberStats } from "../audio/transcriber.js";
 import {
-  clearApiKey,
+  clearProviderKey,
   exportDir,
-  getApiKey,
-  hasSavedApiKey,
   loadCipher,
   loadSettings,
   migrateFromOldName,
   saveSettings,
-  setApiKey,
+  setProviderKey,
   userFile,
+  type ModelRef,
+  type Role,
   type Settings,
 } from "./settings.js";
+import { addProvider, aiStatus, buildModels, listModels, removeProvider, setRole, testRole, updateProvider, type AiStatus } from "./ai.js";
 import { allTemplates, deleteTemplate, saveTemplate, templateList } from "./templates.js";
 import { CONTEXT_EXTENSIONS, readContextFile, tidy, type ContextDoc } from "./context.js";
 import { downloadModel, findWhisperServer, isGgmlModel, modelPath, WHISPER_MODELS, WhisperServer, type WhisperModelId } from "./whisper.js";
@@ -200,7 +201,7 @@ export interface AppStatus {
   whisper: typeof whisperState & { binary?: string; model: string; modelId: WhisperModelId; modelPresent: boolean };
   download?: { id: WhisperModelId; received: number; total: number };
   downloadError?: string;
-  apiKey: "saved" | "env" | "none";
+  ai: AiStatus;
   capture: Record<Channel, CaptureState>;
   session?: { id: string; title: string; startedAt: number; paused: boolean; simulate?: string };
   ending: boolean;
@@ -217,7 +218,7 @@ function status(): AppStatus {
     whisper: { ...whisperState, binary: cfg.binary, model: cfg.model, modelId: cfg.modelId, modelPresent: isGgmlModel(cfg.model) },
     download: download && { id: download.id, received: download.received, total: download.total },
     downloadError,
-    apiKey: hasSavedApiKey() ? "saved" : process.env.ANTHROPIC_API_KEY ? "env" : "none",
+    ai: aiStatus(s),
     capture: { ...capture },
     session: live && {
       id: live.session.id,
@@ -328,18 +329,6 @@ function createCaptureWindow(): BrowserWindow {
 
 // ---------------------------------------------------------------- models for the engine
 
-function buildModels(s: Settings, localOnly: boolean) {
-  const apiKey = localOnly ? undefined : getApiKey();
-  if (!apiKey) return {};
-  const client = new Anthropic({ apiKey });
-  return {
-    extractor: new AnthropicExtractor({ client, model: s.models.fast }),
-    questioner: new AnthropicQuestioner({ client, model: s.models.slow }),
-    briefWriter: new AnthropicBriefWriter({ client, model: s.models.brief }),
-    requirements: new AnthropicRequirements({ client, model: s.models.slow }),
-  };
-}
-
 // ---------------------------------------------------------------- sessions
 
 export interface StartOptions {
@@ -396,11 +385,12 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
       text: b.text,
     })),
   ];
+  const built = buildModels(settings, localOnly);
   const engine = new QuestionEngine({
     session,
     template: getTemplate(session.templateId, templateList()),
     store: st,
-    models: buildModels(settings, localOnly),
+    models: built.models,
     carriedOver: memory.open,
     priorHistory: memory.asked,
     priorFacts: prior?.facts,
@@ -460,7 +450,7 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
   log("meeting started", {
     id: session.id,
     template: session.templateId,
-    claude: !!getApiKey() && !localOnly,
+    models: built.used,
     documents: prep.filter((p) => p.kind === "document").length,
     earlierMeetings: prior?.meetings.length ?? 0,
     knownFacts: prior?.facts.length ?? 0,
@@ -647,14 +637,23 @@ function registerIpc(): void {
     pushStatus();
     return next;
   });
-  ipcMain.handle("jtba:set-api-key", (_e, key: string) => {
-    setApiKey(key);
+  // Model providers. Each change pushes the new status to the window.
+  const aiChange = <A extends unknown[], R>(fn: (...a: A) => R) => async (_e: unknown, ...a: A) => {
+    const r = await fn(...a);
     pushStatus();
-  });
-  ipcMain.handle("jtba:clear-api-key", () => {
-    clearApiKey();
-    pushStatus();
-  });
+    return r;
+  };
+  ipcMain.handle("jtba:add-provider", aiChange((kind: ProviderKind) => addProvider(kind)));
+  ipcMain.handle("jtba:update-provider", aiChange((id: string, patch: { name?: string; baseUrl?: string }) => updateProvider(id, patch)));
+  ipcMain.handle("jtba:remove-provider", aiChange((id: string) => {
+    removeProvider(id);
+    clearProviderKey(id);
+  }));
+  ipcMain.handle("jtba:set-provider-key", aiChange((id: string, key: string) => setProviderKey(id, key)));
+  ipcMain.handle("jtba:clear-provider-key", aiChange((id: string) => clearProviderKey(id)));
+  ipcMain.handle("jtba:set-role", aiChange((role: Role, ref: ModelRef) => setRole(role, ref)));
+  ipcMain.handle("jtba:list-models", (_e, id: string) => listModels(id));
+  ipcMain.handle("jtba:test-role", (_e, role: Role) => testRole(role));
   ipcMain.handle("jtba:download-model", async (_e, id: WhisperModelId) => {
     if (download) return;
     if (!(id in WHISPER_MODELS)) throw new Error("Unknown model");

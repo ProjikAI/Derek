@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Template } from "@just-the-ba/engine";
 import { api, type AppStatus, type ContextDoc, type SessionRow, type Settings, type TemplateEntry, type WhisperModelId } from "./api.js";
 import { MeetingContext } from "./MeetingContext.js";
+import { AiModels } from "./AiModels.js";
 import { blankTemplate, TemplateEditor } from "./TemplateEditor.js";
 
 const MODELS: { id: WhisperModelId; label: string }[] = [
@@ -51,7 +52,7 @@ export function Control() {
   const [templateId, setTemplateId] = useState<string>();
   const [docs, setDocs] = useState<ContextDoc[]>([]);
   const [usePrevious, setUsePrevious] = useState(true);
-  const [key, setKey] = useState("");
+  const [aiOpen, setAiOpen] = useState(false);
   const [, tick] = useState(0);
 
   useEffect(() => {
@@ -247,7 +248,7 @@ export function Control() {
                 {" · "}
                 {settings.whisper.model}
                 {" · "}
-                {st.apiKey === "none" ? "no Claude key (offline rules)" : "Claude key saved"}
+                {st.ai.summary}
               </span>
             </span>
           )}
@@ -317,38 +318,22 @@ export function Control() {
         </div>
 
         <div className="check">
-          <Dot ok={st.apiKey !== "none"} warn />
+          <Dot ok={st.ai.ready} warn={!st.ai.none} />
           <div className="check-body">
-            <div className="check-title">Claude API key (for the questions and brief)</div>
-            {st.apiKey === "none" ? (
-              <>
-                <div className="row">
-                  <input type="password" value={key} placeholder="sk-ant-…" onChange={(e) => setKey(e.target.value)} aria-label="Anthropic API key" />
-                  <button
-                    className="btn"
-                    disabled={!key.trim()}
-                    onClick={() =>
-                      void run(async () => {
-                        await api().setApiKey(key);
-                        setKey("");
-                      })
-                    }
-                  >
-                    Save
-                  </button>
-                </div>
-                <p className="muted small">Stored in your Keychain. Without a key the app uses its offline rules, which are much less specific.</p>
-              </>
-            ) : (
-              <div className="row small">
-                <span className="muted">{st.apiKey === "saved" ? "Saved in your Keychain." : "Using ANTHROPIC_API_KEY from the environment."}</span>
-                {st.apiKey === "saved" && (
-                  <button className="link" onClick={() => void run(() => api().clearApiKey())}>
-                    Remove
-                  </button>
-                )}
-              </div>
-            )}
+            <div className="check-title">AI models (for the questions and brief)</div>
+            <div className="row small">
+              <span className="muted">{st.ai.summary}</span>
+              <button
+                className="link"
+                onClick={() => {
+                  setAiOpen(true);
+                  setTimeout(() => document.getElementById("ai-models")?.scrollIntoView({ behavior: "smooth" }), 50);
+                }}
+              >
+                {st.ai.none ? "Set up" : "Change"}
+              </button>
+            </div>
+            {st.ai.none && <p className="muted small">Without a model Derek uses its offline rules, which are much less specific.</p>}
           </div>
         </div>
 
@@ -371,6 +356,14 @@ export function Control() {
             </div>
           </div>
         )}
+      </details>
+
+      <details className="card" id="ai-models" open={aiOpen} onToggle={(e) => setAiOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>
+          <h2>AI models</h2>
+          <span className="setup-summary small muted">{st.ai.summary}</span>
+        </summary>
+        <AiModels ai={st.ai} busy={busy} run={run} />
       </details>
 
       <details className="card">
@@ -396,7 +389,7 @@ export function Control() {
           <input type="number" min={1} value={settings.idleEndMinutes} onChange={(e) => save({ idleEndMinutes: Math.max(1, Number(e.target.value) || 1) })} />
         </label>
         <label className="field">
-          Local-only clients, one per line <span className="muted">(never sent to Claude)</span>
+          Local-only clients, one per line <span className="muted">(only models on this Mac are used)</span>
           <textarea
             rows={3}
             defaultValue={settings.localOnlyClients.join("\n")}
@@ -407,14 +400,6 @@ export function Control() {
           <input type="checkbox" checked={settings.recordSegments} onChange={(e) => save({ recordSegments: e.target.checked })} />
           Save transcripts for the replay harness
         </label>
-        <div className="grid3">
-          {(["fast", "slow", "brief"] as const).map((k) => (
-            <label key={k} className="field">
-              {k === "fast" ? "Listening model" : k === "slow" ? "Question model" : "Brief model"}
-              <input value={settings.models[k]} onChange={(e) => save({ models: { ...settings.models, [k]: e.target.value } })} />
-            </label>
-          ))}
-        </div>
         <p className="muted small">Briefs are saved to {st.exportDir}.</p>
       </details>
 
@@ -423,7 +408,7 @@ export function Control() {
           <h2>Templates</h2>
         </summary>
         <p className="muted small">
-          A template is the checklist Derek works through: the areas to cover, how much each matters, and guidance for Claude. Edit the built-in ones or make your own.
+          A template is the checklist Derek works through: the areas to cover, how much each matters, and guidance for the AI. Edit the built-in ones or make your own.
         </p>
         <ul className="templates">
           {templates.map((t) => (

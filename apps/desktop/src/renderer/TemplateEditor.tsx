@@ -97,7 +97,7 @@ export function TemplateEditor({ initial, isNew, source, onSave, onCancel }: Pro
           <input value={t.description} placeholder="Scoping a new data platform with a mid-size insurer" onChange={(e) => setT({ ...t, description: e.target.value })} />
         </label>
         <label className="field">
-          Guidance for Claude <span className="muted">(one per line: vocabulary, what to probe, what to avoid)</span>
+          Guidance for the AI <span className="muted">(one per line: vocabulary, what to probe, what to avoid)</span>
           <textarea rows={4} value={hints} placeholder={"Use their terms: NAV, unit registry, custodian.\nAsk who carries each regulatory obligation."} onChange={(e) => setHints(e.target.value)} />
         </label>
         <label className="field">
@@ -181,7 +181,7 @@ export function TemplateEditor({ initial, isNew, source, onSave, onCancel }: Pro
                     <input value={s.question ?? ""} placeholder="What range are you working with?" onChange={(e) => setFact(i, k, { question: e.target.value })} />
                   </label>
                   <label className="field small-field wide">
-                    Keywords <span className="muted">(comma-separated; used only without a Claude key)</span>
+                    Keywords <span className="muted">(comma-separated; used only by the offline rules)</span>
                     <input
                       value={(s.cues ?? []).join(", ")}
                       placeholder="budget, spend, cost"

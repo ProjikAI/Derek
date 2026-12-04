@@ -110,7 +110,7 @@ export function MeetingContext({ client, localOnly, docs, setDocs, usePrevious, 
         {requirements
           ? "Attach the position description (PDF, Word or text). Derek turns its requirements into a checklist, and makes sure you get an example for each before the interview ends. Put the candidate's name in Client to link later interviews."
           : "A client's brief, an RFP, an email thread: PDF, Word or text. Derek reads it at the start, so it asks about what the document leaves open instead of what it already says."}
-        {localOnly ? " This name is local-only, so documents are read on this Mac with the offline rules." : " Documents go to Claude with the meeting."}
+        {localOnly ? " This name is local-only, so documents stay on this Mac." : " Documents go to your AI model with the meeting."}
       </p>
     </div>
   );

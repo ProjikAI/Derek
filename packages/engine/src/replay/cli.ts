@@ -15,6 +15,8 @@ import { stdin, stdout } from "node:process";
 import { getTemplate, BUILT_IN_TEMPLATES, validateTemplate } from "../templates.js";
 import type { Template } from "../types.js";
 import type { EngineModels } from "../engine.js";
+import type { LlmClient } from "../llm.js";
+import { preset, PROVIDER_PRESETS } from "../providers.js";
 import type { PrepItem, Verdict } from "../types.js";
 import { guessMe, parseTranscript } from "./parse.js";
 import { runReplay, summarise, type ReplayResult } from "./runner.js";
@@ -33,10 +35,15 @@ Options for run:
   --me <name>          Your speaker name (default: "Me", or the first speaker)
   --template <id>      ${BUILT_IN_TEMPLATES.map((t) => t.id).join(" | ")} (default: technical)
   --template-file <f>  a template JSON file, or the app's templates.json (with --template <id> to pick one)
-  --models <kind>      heuristic (offline, default) | claude (needs ANTHROPIC_API_KEY or ant auth login)
-  --fast-model <id>    Fast loop model (default claude-haiku-5-5)
-  --slow-model <id>    Slow loop model (default claude-sonnet-5-5)
-  --brief-model <id>   Brief model (default claude-opus-5-5)
+  --models <provider>  heuristic (offline, default) | claude | ${PROVIDER_PRESETS.filter((p) => p.kind !== "anthropic").map((p) => p.kind).join(" | ")}
+                       claude needs ANTHROPIC_API_KEY or ant auth login; others read their usual key
+                       variable (OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, ...), or --api-key-env
+  --model <id>         Model for every role (other providers need this or the three below)
+  --fast-model <id>    Fast loop model (claude default claude-haiku-5-5)
+  --slow-model <id>    Slow loop model (claude default claude-sonnet-5-5)
+  --brief-model <id>   Brief model (claude default claude-opus-5-5)
+  --base-url <url>     Server address for custom (or to override a provider's)
+  --api-key-env <var>  Read the API key from this environment variable
   --realtime           Replay on the wall clock (true latency) instead of virtual time
   --speed <n>          With --realtime: playback speed (default 1 = real-time pace)
   --in-person          Treat all speakers as one mic with numbered voices
@@ -58,7 +65,7 @@ function args(argv: string[]) {
     }
     const k = a.slice(2);
     const next = argv[i + 1];
-    const takesValue = ["me", "template", "template-file", "models", "speed", "prep", "out", "fast-model", "slow-model", "brief-model"].includes(k);
+    const takesValue = ["me", "template", "template-file", "models", "speed", "prep", "out", "fast-model", "slow-model", "brief-model", "model", "base-url", "api-key-env"].includes(k);
     if (takesValue && next !== undefined) {
       i++;
       if (k === "prep") flags.prep = [...((flags.prep as string[]) ?? []), next];
@@ -75,16 +82,40 @@ function fmt(ms: number): string {
 
 async function loadModels(kind: string, f: Record<string, unknown>): Promise<Partial<EngineModels>> {
   if (kind === "heuristic") return {};
-  if (kind !== "claude") throw new Error(`Unknown --models "${kind}"`);
-  const { AnthropicExtractor, AnthropicQuestioner, AnthropicBriefWriter } = await import("../anthropic.js");
-  const { default: Anthropic } = await import("@anthropic-ai/sdk");
-  const client = new Anthropic();
-  const extractor = new AnthropicExtractor({ client, model: f["fast-model"] as string | undefined });
-  // Preflight with one small call, so a missing key fails once and clearly rather than per turn.
+  const { AnthropicLlm, OpenAICompatibleLlm, llmModels } = await import("../anthropic.js");
+  const pick = (role: "fast" | "slow" | "brief", fallback?: string) => (f[`${role}-model`] as string | undefined) ?? (f.model as string | undefined) ?? fallback;
+  let llms: { fast: LlmClient; slow: LlmClient; brief: LlmClient };
+  if (kind === "claude" || kind === "anthropic") {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const keyVar = f["api-key-env"] as string | undefined;
+    const client = new Anthropic(keyVar ? { apiKey: process.env[keyVar] } : {});
+    const d = preset("anthropic").defaults!;
+    llms = {
+      fast: new AnthropicLlm({ client, model: pick("fast", d.fast)! }),
+      slow: new AnthropicLlm({ client, model: pick("slow", d.slow)! }),
+      brief: new AnthropicLlm({ client, model: pick("brief", d.brief)! }),
+    };
+  } else {
+    const p = PROVIDER_PRESETS.find((x) => x.kind === kind);
+    if (!p) throw new Error(`Unknown --models "${kind}". Use heuristic, claude, or one of: ${PROVIDER_PRESETS.map((x) => x.kind).join(", ")}`);
+    const baseUrl = (f["base-url"] as string | undefined) ?? p.baseUrl;
+    if (!baseUrl) throw new Error(`--models ${kind} needs --base-url`);
+    const keyVar = (f["api-key-env"] as string | undefined) ?? p.envKey;
+    const apiKey = keyVar ? process.env[keyVar] : undefined;
+    if (p.needsKey && !apiKey) throw new Error(`Set ${keyVar} (or pass --api-key-env) for --models ${kind}.`);
+    const m = (role: "fast" | "slow" | "brief") => {
+      const id = pick(role);
+      if (!id) throw new Error(`--models ${kind} needs --model <id> (or --fast-model, --slow-model and --brief-model).`);
+      return new OpenAICompatibleLlm({ baseUrl, apiKey, model: id, provider: kind });
+    };
+    llms = { fast: m("fast"), slow: m("slow"), brief: m("brief") };
+  }
+  const models = llmModels(llms);
+  // Preflight with one small call, so a bad key or model fails once and clearly rather than per turn.
   const { DiscoveryMap } = await import("../map.js");
   const template = pickTemplate(f);
   try {
-    await extractor.extract({
+    await models.extractor.extract({
       template,
       map: new DiscoveryMap(template, "preflight", "preflight"),
       turn: { speaker: "them", channel: "system", isMe: false, text: "Hello.", segments: [1], start: 0, end: 1, endedAt: 1 },
@@ -92,16 +123,13 @@ async function loadModels(kind: string, f: Record<string, unknown>): Promise<Par
       participants: [],
     });
   } catch (err) {
-    throw new Error(
-      `Claude models unavailable: ${err instanceof Error ? err.message.split(".")[0] : String(err)}.\n` +
-        "Sign in with `ant auth login`, or set ANTHROPIC_API_KEY, then try again. Use --models heuristic to run offline.",
-    );
+    const hint =
+      kind === "claude" || kind === "anthropic"
+        ? "Sign in with `ant auth login`, or set ANTHROPIC_API_KEY, then try again."
+        : "Check the key, the model id and the server address.";
+    throw new Error(`${llms.fast.name} unavailable: ${err instanceof Error ? err.message : String(err)}.\n${hint} Use --models heuristic to run offline.`);
   }
-  return {
-    extractor,
-    questioner: new AnthropicQuestioner({ client, model: f["slow-model"] as string | undefined }),
-    briefWriter: new AnthropicBriefWriter({ client, model: f["brief-model"] as string | undefined }),
-  };
+  return models;
 }
 
 async function cmdRun(file: string, f: Record<string, string | boolean | string[]>) {

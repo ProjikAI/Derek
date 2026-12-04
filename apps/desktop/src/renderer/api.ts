@@ -5,6 +5,31 @@ export interface TemplateEntry extends Template {
 }
 
 export type Channel = "mic" | "system";
+export type Role = "fast" | "slow" | "brief";
+
+export interface ProviderStatus {
+  id: string;
+  kind: string;
+  name: string;
+  baseUrl: string;
+  label: string;
+  url: string;
+  keyState: "saved" | "env" | "none" | "not-needed";
+  needsKey: boolean;
+  local: boolean;
+  keyUrl?: string;
+  defaults?: Record<Role, string>;
+}
+
+export interface AiStatus {
+  providers: ProviderStatus[];
+  roles: Record<Role, { provider: string; model: string; problem?: string; providerName?: string; local: boolean }>;
+  ready: boolean;
+  none: boolean;
+  summary: string;
+  presets: { kind: string; label: string; local: boolean }[];
+}
+
 export interface ContextDoc {
   name: string;
   text: string;
@@ -40,7 +65,7 @@ export interface AppStatus {
   };
   download?: { id: WhisperModelId; received: number; total: number };
   downloadError?: string;
-  apiKey: "saved" | "env" | "none";
+  ai: AiStatus;
   capture: Record<Channel, CaptureState>;
   session?: { id: string; title: string; startedAt: number; paused: boolean; simulate?: string };
   ending: boolean;
@@ -51,7 +76,6 @@ export interface AppStatus {
 export interface Settings {
   owner: string;
   defaultTemplate: string;
-  models: { fast: string; slow: string; brief: string };
   whisper: { model: WhisperModelId; binary: string; language: string };
   retentionDays: number;
   localOnlyClients: string[];
@@ -88,8 +112,14 @@ export interface JtbaApi {
   deleteTemplate(id: string): Promise<void>;
   getSettings(): Promise<Settings>;
   setSettings(patch: Partial<Settings>): Promise<Settings>;
-  setApiKey(key: string): Promise<void>;
-  clearApiKey(): Promise<void>;
+  addProvider(kind: string): Promise<ProviderStatus>;
+  updateProvider(id: string, patch: { name?: string; baseUrl?: string }): Promise<void>;
+  removeProvider(id: string): Promise<void>;
+  setProviderKey(id: string, key: string): Promise<void>;
+  clearProviderKey(id: string): Promise<void>;
+  setRole(role: Role, ref: { provider: string; model: string }): Promise<void>;
+  listModels(id: string): Promise<string[]>;
+  testRole(role: Role): Promise<{ ok: true; ms: number; model: string } | { ok: false; error: string }>;
   downloadModel(id: WhisperModelId): Promise<void>;
   cancelDownload(): Promise<void>;
   chooseWhisperServer(): Promise<Settings>;

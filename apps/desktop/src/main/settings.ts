@@ -2,12 +2,35 @@ import { app, safeStorage } from "electron";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AesGcmCipher } from "@just-the-ba/engine/node";
+import { preset, type ProviderKind } from "@just-the-ba/engine";
 import type { WhisperModelId } from "./whisper.js";
+
+/** A configured model provider. Its key, if any, is sealed in the Keychain, never stored here. */
+export interface ProviderConfig {
+  id: string;
+  kind: ProviderKind;
+  name: string;
+  /** For OpenAI-compatible providers. Empty means the preset's URL. */
+  baseUrl: string;
+}
+
+export interface ModelRef {
+  provider: string;
+  model: string;
+}
+
+export type Role = "fast" | "slow" | "brief";
 
 export interface Settings {
   owner: string;
   defaultTemplate: string;
-  models: { fast: string; slow: string; brief: string };
+  /** @deprecated Claude model ids from before providers; migrated into `ai`. */
+  models?: { fast: string; slow: string; brief: string };
+  ai: {
+    providers: ProviderConfig[];
+    /** fast: live notes on every turn; slow: questions (and reading requirements); brief: after the meeting. */
+    roles: Record<Role, ModelRef>;
+  };
   whisper: {
     model: WhisperModelId;
     /** Path to whisper-server; empty means search Homebrew and PATH. */
@@ -27,7 +50,14 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   owner: "local",
   defaultTemplate: "technical",
-  models: { fast: "claude-haiku-5-5", slow: "claude-sonnet-5-5", brief: "claude-opus-5-5" },
+  ai: {
+    providers: [{ id: "anthropic", kind: "anthropic", name: "Anthropic (Claude)", baseUrl: "" }],
+    roles: {
+      fast: { provider: "anthropic", model: preset("anthropic").defaults!.fast },
+      slow: { provider: "anthropic", model: preset("anthropic").defaults!.slow },
+      brief: { provider: "anthropic", model: preset("anthropic").defaults!.brief },
+    },
+  },
   whisper: { model: "base.en", binary: "", language: "en" },
   retentionDays: 90,
   localOnlyClients: [],
@@ -45,6 +75,17 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
+/** Settings from before providers held three Claude model ids: keep them, on Anthropic. */
+function migrateAi(raw: Partial<Settings>): Settings["ai"] {
+  const ai = structuredClone(DEFAULT_SETTINGS.ai);
+  if (raw.ai?.providers?.length) ai.providers = raw.ai.providers;
+  if (raw.ai?.roles) Object.assign(ai.roles, raw.ai.roles);
+  else if (raw.models) {
+    for (const r of ["fast", "slow", "brief"] as const) if (raw.models[r]) ai.roles[r] = { provider: "anthropic", model: raw.models[r] };
+  }
+  return ai;
+}
+
 export function userFile(...parts: string[]): string {
   return path.join(app.getPath("userData"), ...parts);
 }
@@ -55,7 +96,7 @@ export function loadSettings(): Settings {
     return {
       ...DEFAULT_SETTINGS,
       ...raw,
-      models: { ...DEFAULT_SETTINGS.models, ...raw.models },
+      ai: migrateAi(raw),
       whisper: { ...DEFAULT_SETTINGS.whisper, ...raw.whisper },
       hotkeys: { ...DEFAULT_SETTINGS.hotkeys, ...raw.hotkeys },
     };
@@ -69,10 +110,11 @@ export function saveSettings(patch: Partial<Settings>): Settings {
   const next: Settings = {
     ...cur,
     ...patch,
-    models: { ...cur.models, ...patch.models },
+    ai: patch.ai ? { providers: patch.ai.providers ?? cur.ai.providers, roles: { ...cur.ai.roles, ...patch.ai.roles } } : cur.ai,
     whisper: { ...cur.whisper, ...patch.whisper },
     hotkeys: { ...cur.hotkeys, ...patch.hotkeys },
   };
+  delete next.models;
   mkdirSync(app.getPath("userData"), { recursive: true });
   writeFileSync(userFile("settings.json"), JSON.stringify(next, null, 2), { mode: 0o600 });
   return next;
@@ -105,6 +147,42 @@ function writeSealed(name: string, value: string): void {
   if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is unavailable, so secrets cannot be stored safely.");
   mkdirSync(app.getPath("userData"), { recursive: true });
   writeFileSync(sealed(name), safeStorage.encryptString(value), { mode: 0o600 });
+}
+
+/** The sealed key file for a provider. Anthropic keeps the file name it had before providers. */
+function keyFile(providerId: string): string {
+  return providerId === "anthropic" ? "anthropic.key" : `key-${providerId.replace(/[^\w-]/g, "_")}.sealed`;
+}
+
+export type KeyState = "saved" | "env" | "none" | "not-needed";
+
+export function providerKeyState(p: ProviderConfig): KeyState {
+  const pre = preset(p.kind);
+  if (existsSync(sealed(keyFile(p.id)))) return "saved";
+  if (pre.envKey && process.env[pre.envKey]) return "env";
+  return pre.needsKey ? "none" : "not-needed";
+}
+
+/** The provider's key: sealed in the Keychain, else its environment variable. Reading may prompt. */
+export function getProviderKey(p: ProviderConfig): string | undefined {
+  try {
+    const k = readSealed(keyFile(p.id));
+    if (k) return k;
+  } catch {
+    // fall through to the environment
+  }
+  const env = preset(p.kind).envKey;
+  return (env && process.env[env]) || undefined;
+}
+
+export function setProviderKey(providerId: string, key: string): void {
+  const k = key.trim();
+  if (!k) throw new Error("Empty key");
+  writeSealed(keyFile(providerId), k);
+}
+
+export function clearProviderKey(providerId: string): void {
+  rmSync(sealed(keyFile(providerId)), { force: true });
 }
 
 export function hasSavedApiKey(): boolean {

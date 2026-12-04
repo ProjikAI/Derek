@@ -136,3 +136,16 @@ progress { flex: 1; height: 8px; accent-color: var(--qp-accent); }
 
 .setup > summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .setup-summary { display: inline-flex; align-items: center; gap: 6px; }
+
+/* AI models */
+.ai { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
+.ai-roles { display: flex; flex-direction: column; gap: 14px; }
+.ai-role { display: flex; flex-direction: column; gap: 6px; }
+.ai-role-head { display: flex; flex-direction: column; gap: 1px; }
+.ai-role select { max-width: 40%; }
+.ai-role p { margin: 0; }
+.ai-providers { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--qp-border); padding-top: 12px; }
+.ai-providers p { margin: 0; }
+.provider { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--qp-border); border-radius: 10px; }
+.ok-text { color: var(--ok); }
+.warn-text { color: color-mix(in srgb, var(--warn) 75%, var(--qp-text)); }
