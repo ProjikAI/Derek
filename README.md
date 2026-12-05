@@ -168,7 +168,7 @@ WHISPER_SERVER_BIN=... WHISPER_MODEL=... apps/desktop/test/e2e/run.sh
 
 ## Releases and the website
 
-- **Release:** push a tag such as `v0.2.0`. The Release workflow builds the Mac apps (Apple silicon and Intel) and the Windows installer, and publishes them under fixed names, so the website's download links always point at the latest version.
+- **Release:** create a release on GitHub with a new version tag (`v0.2.0` or `0.2.0`), or push such a tag. To build for a release that already exists, run the Release workflow by hand and give it the tag. The Release workflow builds the Mac apps (Apple silicon and Intel) and the Windows installer, and publishes them under fixed names, so the website's download links always point at the latest version.
 - **Website:** a push to the default branch that changes `site/` rebuilds it and publishes it to GitHub Pages.
 - Every push also builds the Windows installer, and changes to the Mac build run the Mac workflow. Both check that the bundled `whisper-server` starts, and attach the builds to the run.
 
