@@ -15,15 +15,9 @@ Most problems show up as a red dot under **Setup** in the main window, with a li
 
 Derek isn't code-signed yet, so this happens once, on first launch.
 
-## "whisper-server is not installed" (Mac)
+## "Speech to text is missing" (Mac)
 
-The Mac version uses whisper.cpp from Homebrew for speech to text. In Terminal, run:
-
-```bash
-brew install whisper-cpp
-```
-
-Then quit and reopen Derek. If you installed whisper.cpp somewhere else, choose `whisper-server` under **Setup → Speech model**.
+Speech to text comes inside Derek. If this copy has lost it, [download Derek again](install.html#mac). If you built Derek yourself without it, run `brew install whisper-cpp` in Terminal, then quit and reopen Derek.
 
 ## "Speech to text is missing" or "Visual C++ runtime missing" (Windows)
 

@@ -18,7 +18,7 @@ Derek is open source under the MIT licence. The code is on [GitHub](https://gith
 
 ## Run it
 
-You need Node 20 or later. On a Mac, also `brew install whisper-cpp`.
+You need Node 20 or later.
 
 ```bash
 npm install
@@ -27,16 +27,19 @@ npm run typecheck
 npm run app       # builds and runs the app from source
 ```
 
-On Windows, fetch the bundled speech-to-text engine once before running the app:
+Get the speech-to-text engine once before running the app:
 
 ```bash
-npm run fetch:whisper -w just-the-ba
+npm run fetch:whisper -w just-the-ba        # Windows: downloads it
+npm run build:whisper:mac -w just-the-ba    # Mac: builds it (needs Xcode's command line tools and cmake)
 ```
+
+On a Mac you can skip this if you have `brew install whisper-cpp`: Derek finds that too.
 
 ## Package it
 
 ```bash
-npm run package:mac   # on a Mac: Derek in apps/desktop/release
+npm run package:mac   # on a Mac: Derek in apps/desktop/release (includes speech to text if you built it)
 npm run package:win   # on Windows: the installer in apps/desktop/release
 ```
 

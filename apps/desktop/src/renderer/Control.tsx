@@ -270,7 +270,7 @@ export function Control() {
               <>
                 {isMac ? (
                   <p className="small">
-                    Install it once in Terminal: <code>brew install whisper-cpp</code>
+                    Speech to text comes with Derek but is missing from this copy. Download Derek again, or in Terminal run: <code>brew install whisper-cpp</code>
                   </p>
                 ) : isWin ? (
                   <p className="small">Speech to text comes with Derek but is missing from this copy. Reinstall Derek, or choose whisper-server.exe.</p>

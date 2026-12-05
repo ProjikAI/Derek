@@ -11,15 +11,9 @@ Derek runs on Macs with Apple silicon (macOS 14.2 or later) and on 64-bit Window
 
 1. **Download** [Derek for Mac](https://github.com/projik/Just-the-BA/releases/latest/download/Derek-mac-arm64.zip) and open the zip file. Drag **Derek** into your **Applications** folder.
 2. **Open it the first time.** Derek isn't signed with an Apple developer certificate yet, so macOS stops the first launch. Double-click Derek, click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Derek. You only do this once.
-3. **Install the speech-to-text engine.** Derek uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) to turn speech into text on your Mac. If you don't have [Homebrew](https://brew.sh), install it first, then in Terminal run:
+3. Carry on with [your first meeting](first-meeting.html). The first time you start a meeting, macOS asks for the **Microphone** and for **Screen & System Audio Recording**. Allow both. If macOS asks you to quit and reopen Derek, do that.
 
-   ```bash
-   brew install whisper-cpp
-   ```
-
-   Derek finds it automatically. If it doesn't, choose it under **Setup → Choose whisper-server…** (usually `/opt/homebrew/bin/whisper-server`).
-
-4. Carry on with [your first meeting](first-meeting.html). The first time you start a meeting, macOS asks for the **Microphone** and for **Screen & System Audio Recording**. Allow both. If macOS asks you to quit and reopen Derek, do that.
+Speech to text ([whisper.cpp](https://github.com/ggml-org/whisper.cpp)) is inside the app, so there is nothing else to install.
 
 ### Intel Mac {#mac-intel}
 

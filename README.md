@@ -10,8 +10,10 @@ Derek is a free, open-source app for Mac and Windows (this repo is Just-the-BA).
 
 Get the latest version from [Releases](https://github.com/projik/Just-the-BA/releases/latest):
 
-- **Mac with Apple silicon**: `Derek-mac-arm64.zip`. **Intel Mac**: `Derek-mac-x64.zip`. Needs macOS 14.2 or later, and `brew install whisper-cpp` for speech to text.
-- **Windows 10 or 11 (64-bit)**: `Derek-Windows-Setup.exe`. Speech to text is included.
+- **Mac with Apple silicon**: `Derek-mac-arm64.zip`. **Intel Mac**: `Derek-mac-x64.zip`. Needs macOS 14.2 or later.
+- **Windows 10 or 11 (64-bit)**: `Derek-Windows-Setup.exe`.
+
+Speech to text (whisper.cpp) is inside both.
 
 Derek isn't code-signed yet, so the first launch needs one extra click. The [install guide](https://projik.github.io/Just-the-BA/docs/install.html) walks through it, and [Your first meeting](https://projik.github.io/Just-the-BA/docs/first-meeting.html) covers setup.
 
@@ -26,12 +28,13 @@ To publish a new version, push a tag such as `v0.2.0`. The **Release** workflow 
 
 ## Build on a Mac
 
-You need macOS 14.2 or later, Node 20 or later, and Homebrew.
+You need macOS 14.2 or later, Node 20 or later, and either Homebrew or cmake with Xcode's command line tools.
 
 ```bash
-brew install whisper-cpp           # the local speech-to-text server (whisper-server)
+brew install whisper-cpp           # speech to text; or build it into the app with the line marked below
 git clone https://github.com/projik/Just-the-BA.git && cd Just-the-BA
 npm install
+npm run build:whisper:mac -w just-the-ba   # optional: puts whisper-server inside the app
 npm run package:mac                # builds "Derek.app"
 open apps/desktop/release/mac-arm64  # drag "Derek" into Applications, then open it
 ```
@@ -234,4 +237,4 @@ WHISPER_SERVER_BIN=... WHISPER_MODEL=... apps/desktop/test/e2e/run.sh
 - **On a Mac.** System audio capture, the permission prompts, the packaged app and its signing all need a first run on your Mac.
 - **On Windows.** The Windows app and the bundled speech-to-text engine build from Linux, but the installer, system audio capture, the microphone and a full meeting need a first run on a Windows PC. The GitHub Actions build checks that the bundled `whisper-server` starts on Windows.
 - **A live call to a real model.** No API key or model server was available here. The Claude path is tested against a fake client, and the OpenAI-compatible path against a fake server, including a full meeting in the app.
-- Whether `brew install whisper-cpp` puts `whisper-server` on your PATH. If the app can't find it, use **Choose whisper-server…** in Setup.
+- The whisper-server bundled in the Mac app is built and started in GitHub Actions on Apple silicon; the Intel build is checked for the right processor type but not run.
