@@ -1,0 +1,65 @@
+# Builds the Mac app with speech to text (whisper-server) inside it, checks that the bundled
+# engine starts, and attaches the apps to the run (Actions → this run → Artifacts).
+# Runs when the Mac build changes, or on demand with Run workflow.
+name: Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths:
+      - apps/desktop/scripts/build-whisper-mac.sh
+      - apps/desktop/package.json
+      - .github/workflows/mac.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build speech to text (whisper-server) for both kinds of Mac
+        run: apps/desktop/scripts/build-whisper-mac.sh arm64 x64
+      - name: Build the Mac apps
+        run: |
+          npm run build -w @just-the-ba/engine
+          npm run build -w @just-the-ba/panel
+          cd apps/desktop
+          npm run build
+          npx electron-builder --mac zip --arm64 --x64 --publish never \
+            -c.mac.artifactName='Derek-mac-${arch}.${ext}'
+
+      - name: Check the bundled whisper-server starts
+        run: |
+          cd apps/desktop/release
+          arm="mac-arm64/Derek.app/Contents/Resources/whisper/whisper-server"
+          intel="mac/Derek.app/Contents/Resources/whisper/whisper-server"
+          test "$(lipo -archs "$arm")" = arm64
+          test "$(lipo -archs "$intel")" = x86_64
+          codesign --verify --deep --strict mac-arm64/Derek.app
+          codesign --verify --deep --strict mac/Derek.app
+          curl -fsSL -o tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+          "$arm" -m tiny.bin --host 127.0.0.1 --port 8399 &
+          pid=$!
+          for i in $(seq 1 60); do
+            sleep 1
+            kill -0 $pid 2>/dev/null || { echo "whisper-server exited"; exit 1; }
+            if curl -fs http://127.0.0.1:8399/health >/dev/null; then ok=1; break; fi
+          done
+          kill $pid
+          test "${ok:-}" = 1
+          echo "whisper-server is ready"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Derek-Mac
+          path: apps/desktop/release/Derek-mac-*.zip
+          if-no-files-found: error

@@ -143,7 +143,7 @@ function whisperConfig(s: Settings): { binary?: string; model: string; modelId: 
   return { binary, model, modelId };
 }
 
-/** The whisper-server shipped with the app (Windows builds), or fetched into vendor/ when developing. */
+/** The whisper-server shipped inside the app, or fetched or built into vendor/ when developing. */
 function bundledWhisperDirs(): string[] {
   return app.isPackaged
     ? [path.join(process.resourcesPath, "whisper")]
@@ -151,7 +151,7 @@ function bundledWhisperDirs(): string[] {
 }
 
 function missingWhisperMessage(): string {
-  if (isMac) return "whisper-server is not installed. In Terminal run: brew install whisper-cpp";
+  if (isMac) return "Speech to text is missing from this copy of Derek. Download Derek again, or in Terminal run: brew install whisper-cpp";
   if (process.platform === "win32") return "Speech to text is missing from this copy of Derek. Reinstall Derek, or choose whisper-server.exe under Setup.";
   return "whisper-server is not installed. Install whisper.cpp, or choose whisper-server under Setup.";
 }

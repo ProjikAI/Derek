@@ -15,7 +15,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fetch:whisper": "node scripts/fetch-whisper.mjs",
-    "package:win": "npm run build && node scripts/fetch-whisper.mjs && electron-builder --win nsis --x64"
+    "package:win": "npm run build && node scripts/fetch-whisper.mjs && electron-builder --win nsis --x64",
+    "build:whisper:mac": "bash scripts/build-whisper-mac.sh"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -58,7 +59,17 @@
         "NSAudioCaptureUsageDescription": "Derek transcribes the other side of the call on this Mac.",
         "NSScreenCaptureUsageDescription": "Derek captures the call's audio (not your screen) to transcribe it on this Mac."
       },
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "vendor/whisper/darwin-${arch}",
+          "to": "whisper",
+          "filter": [
+            "whisper-server",
+            "LICENSE.txt"
+          ]
+        }
+      ]
     },
     "electronVersion": "43.9.0",
     "win": {

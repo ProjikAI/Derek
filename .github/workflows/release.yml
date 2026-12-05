@@ -22,6 +22,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Build speech to text (whisper-server) for both kinds of Mac
+        run: apps/desktop/scripts/build-whisper-mac.sh arm64 x64
       - name: Build the Mac apps
         run: |
           npm run build -w @just-the-ba/engine
