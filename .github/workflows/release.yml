@@ -1,22 +1,12 @@
-# Builds Derek for Mac and Windows and attaches the downloads to a GitHub release.
-# It starts when a version tag is pushed, or when a release is created on GitHub with a new
-# version tag: v0.2.0 and 0.2.0 both work. To build for a release that already exists, use
-# Run workflow and type its tag.
-# The file names stay the same from release to release, so the website's download links
-# (releases/latest/download/...) always point at the newest version.
+# Push a version tag (for example v0.2.0), or create a release with such a tag on GitHub, to
+# build Derek for Mac and Windows and attach the downloads to the release. The tag must start
+# with "v", or this workflow doesn't run. The file names stay the same from release to release, so the website's
+# download links (releases/latest/download/...) always point at the newest version.
 name: Release
 
 on:
   push:
-    tags: ["v*", "[0-9]+.[0-9]+.[0-9]+"]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Tag of the release to build for, for example 0.2.0 or v0.2.0
-        required: true
-
-env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -27,8 +17,6 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -44,7 +32,7 @@ jobs:
           cd apps/desktop
           npm run build
           npx electron-builder --mac zip --arm64 --x64 --publish never \
-            -c.extraMetadata.version="${TAG#v}" \
+            -c.extraMetadata.version="${GITHUB_REF_NAME#v}" \
             -c.mac.artifactName='Derek-mac-${arch}.${ext}'
       - uses: actions/upload-artifact@v4
         with:
@@ -57,8 +45,6 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -74,7 +60,7 @@ jobs:
           npm run build
           node scripts/fetch-whisper.mjs
           npx electron-builder --win nsis --x64 --publish never \
-            -c.extraMetadata.version="${TAG#v}" \
+            -c.extraMetadata.version="${GITHUB_REF_NAME#v}" \
             -c.nsis.artifactName='Derek-Windows-Setup.${ext}'
       - uses: actions/upload-artifact@v4
         with:
@@ -101,22 +87,22 @@ jobs:
           # add the downloads it doesn't have yet; otherwise create it. A complete download is
           # never replaced, so a re-run can't break a working link. An empty placeholder left
           # by a failed upload doesn't count as complete, and is replaced.
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             for f in dist/*; do
               name="$(basename "$f")"
               # Look at the release again just before each file, in case it changed meanwhile.
               # Prints "complete", "placeholder", or nothing when the file isn't there.
-              state="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+              state="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets \
                 --jq ".assets[] | select(.name == \"$name\") | if .state == \"uploaded\" and .size > 0 then \"complete\" else \"placeholder\" end")"
               case "$state" in
                 complete) echo "$name is already on the release; leaving it" ;;
-                placeholder) gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber ;;
-                *) gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" ;;
+                placeholder) gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" --clobber ;;
+                *) gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" ;;
               esac
             done
           else
-            gh release create "$TAG" dist/* \
+            gh release create "$GITHUB_REF_NAME" dist/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "Derek ${TAG#v}" \
+              --title "Derek ${GITHUB_REF_NAME#v}" \
               --generate-notes
           fi
