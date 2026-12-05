@@ -1,5 +1,6 @@
-# Push a version tag (for example v0.2.0) to build Derek for Mac and Windows and publish a
-# GitHub release. The file names stay the same from release to release, so the website's
+# Push a version tag (for example v0.2.0), or create a release with such a tag on GitHub, to
+# build Derek for Mac and Windows and attach the downloads to the release. The tag must start
+# with "v", or this workflow doesn't run. The file names stay the same from release to release, so the website's
 # download links (releases/latest/download/...) always point at the newest version.
 name: Release
 
@@ -82,7 +83,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Derek ${GITHUB_REF_NAME#v}" \
-            --generate-notes
+          # If the release was already created on GitHub (Releases → Draft a new release),
+          # add the downloads it doesn't have yet; otherwise create it. A complete download is
+          # never replaced, so a re-run can't break a working link. An empty placeholder left
+          # by a failed upload doesn't count as complete, and is replaced.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            for f in dist/*; do
+              name="$(basename "$f")"
+              # Look at the release again just before each file, in case it changed meanwhile.
+              # Prints "complete", "placeholder", or nothing when the file isn't there.
+              state="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets \
+                --jq ".assets[] | select(.name == \"$name\") | if .state == \"uploaded\" and .size > 0 then \"complete\" else \"placeholder\" end")"
+              case "$state" in
+                complete) echo "$name is already on the release; leaving it" ;;
+                placeholder) gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" --clobber ;;
+                *) gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" ;;
+              esac
+            done
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Derek ${GITHUB_REF_NAME#v}" \
+              --generate-notes
+          fi

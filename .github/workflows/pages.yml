@@ -1,10 +1,12 @@
 # Builds the website (landing page and docs) and publishes it to GitHub Pages
-# whenever a push to the default branch changes the site.
+# whenever a push to main changes the site. It can also be started by hand with Run workflow.
+# Needs Settings → Pages → Source set to "GitHub Actions".
 name: Website
 
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["site/**", "scripts/build-site.mjs", ".github/workflows/pages.yml"]
 
 permissions:
@@ -18,7 +20,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

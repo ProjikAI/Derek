@@ -5,7 +5,7 @@ order: 11
 ---
 # Build from source and contribute
 
-Derek is open source under the MIT licence. The code is on [GitHub](https://github.com/projik/Just-the-BA). Issues and pull requests are welcome.
+Derek is open source under the MIT licence. The code is on [GitHub](https://github.com/ProjikAI/Derek). Issues and pull requests are welcome.
 
 ## What's in the repository
 

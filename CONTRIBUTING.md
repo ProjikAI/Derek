@@ -4,7 +4,7 @@ Thanks for wanting to help. Bug reports, fixes, new templates, provider presets 
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/projik/Just-the-BA/issues) and include:
+[Open an issue](https://github.com/ProjikAI/Derek/issues) and include:
 
 - your system (macOS or Windows version, Apple silicon or Intel) and Derek's version;
 - what you did, what you expected and what happened;

@@ -4,7 +4,7 @@
 
 This Derek is a free, open-source app for Mac and Windows. He listens to your client calls, shows **one** well-timed question to ask next, and writes the brief and a follow-up email when you hang up.
 
-**[Website](https://projik.github.io/Just-the-BA/) · [Docs](https://projik.github.io/Just-the-BA/docs/) · [Download](https://github.com/projik/Just-the-BA/releases/latest)**
+**[Website](https://projikai.github.io/Derek/) · [Docs](https://projikai.github.io/Derek/docs/) · [Download](https://github.com/ProjikAI/Derek/releases/latest)**
 
 <img src="site/assets/shots/panel.webp" alt="Derek's panel during a call, suggesting a question" width="360">
 
@@ -15,20 +15,20 @@ This Derek is a free, open-source app for Mac and Windows. He listens to your cl
 
 ## Download
 
-Get the latest version from [Releases](https://github.com/projik/Just-the-BA/releases/latest):
+Get the latest version from [Releases](https://github.com/ProjikAI/Derek/releases/latest):
 
 - **Mac with Apple silicon**: `Derek-mac-arm64.zip`. **Intel Mac**: `Derek-mac-x64.zip`. Needs macOS 14.2 or later.
 - **Windows 10 or 11 (64-bit)**: `Derek-Windows-Setup.exe`.
 
-Derek isn't code-signed yet, so the first launch needs one extra click. The [install guide](https://projik.github.io/Just-the-BA/docs/install.html) walks through it, and [Your first meeting](https://projik.github.io/Just-the-BA/docs/first-meeting.html) covers setup. Everything about using Derek is in the [docs](https://projik.github.io/Just-the-BA/docs/).
+Derek isn't code-signed yet, so the first launch needs one extra click. The [install guide](https://projikai.github.io/Derek/docs/install.html) walks through it, and [Your first meeting](https://projikai.github.io/Derek/docs/first-meeting.html) covers setup. Everything about using Derek is in the [docs](https://projikai.github.io/Derek/docs/).
 
 ## Run it from source
 
 You need [Node](https://nodejs.org) 20 or later and git.
 
 ```bash
-git clone https://github.com/projik/Just-the-BA.git
-cd Just-the-BA
+git clone https://github.com/ProjikAI/Derek.git
+cd Derek
 npm install
 ```
 
