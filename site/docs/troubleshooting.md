@@ -5,7 +5,7 @@ order: 10
 ---
 # Troubleshooting
 
-Most problems show up as a red dot under **Setup** in the main window, with a line saying what's wrong. If none of these fixes it, click **Open log** under **Past meetings** and [open an issue on GitHub](https://github.com/projik/Just-the-BA/issues) with the last few lines.
+Most problems show up as a red dot under **Setup** in the main window, with a line saying what's wrong. If none of these fixes it, click **Open log** under **Past meetings** and [open an issue on GitHub](https://github.com/ProjikAI/Derek/issues) with the last few lines.
 
 ## Derek won't open
 

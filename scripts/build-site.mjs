@@ -10,7 +10,7 @@ import { marked } from "marked";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const src = path.join(root, "site");
 const out = path.join(root, "_site");
-const repo = "https://github.com/projik/Just-the-BA";
+const repo = "https://github.com/ProjikAI/Derek";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const slug = (s) =>
