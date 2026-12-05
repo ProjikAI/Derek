@@ -7,14 +7,21 @@ import "./app.css";
 import { api } from "./api.js";
 import { startCapture } from "./capture.js";
 import { Control } from "./Control.js";
+import { hotkeyLabel } from "./platform.js";
 
 function PanelWindow() {
   const [state, send] = usePanelState(api());
+  const [hotkeys, setHotkeys] = useState<Record<string, string>>();
+  useEffect(() => {
+    void api()
+      .getSettings()
+      .then((s) => setHotkeys(Object.fromEntries(Object.entries(s.hotkeys).map(([k, v]) => [k, hotkeyLabel(v ?? "")]))));
+  }, []);
   if (!state) return <p className="qp-empty pad">Listening…</p>;
   return (
     <>
       <div className="drag" title="Drag to move" />
-      <Panel state={state} onAction={send as (a: PanelAction) => void} localShortcuts={false} />
+      <Panel state={state} onAction={send as (a: PanelAction) => void} hotkeys={hotkeys} localShortcuts={false} />
     </>
   );
 }

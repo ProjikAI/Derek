@@ -2,7 +2,20 @@
 
 During a discovery call, shows **one** well-timed question to ask next. After the call, writes a discovery brief and a follow-up email.
 
-Derek is a small app for Mac and Windows (this repo is Just-the-BA). It listens to your microphone and to the call's audio, and transcribes both on your computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). An AI model of your choice reads the transcript and suggests questions: Claude, OpenAI, Gemini, or most other providers, or a model running on your Mac with Ollama or LM Studio. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than a key for your AI provider.
+Derek is a free, open-source app for Mac and Windows (this repo is Just-the-BA). It listens to your microphone and to the call's audio, and transcribes both on your computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). An AI model of your choice reads the transcript and suggests questions: Claude, OpenAI, Gemini, or most other providers, or a model running on your computer with Ollama or LM Studio. It works with any call app (Zoom, Teams, Meet, a phone on speaker), and needs no account other than a key for your AI provider.
+
+**[Website](https://projik.github.io/Just-the-BA/) · [Docs](https://projik.github.io/Just-the-BA/docs/) · [Download](https://github.com/projik/Just-the-BA/releases/latest)**
+
+## Download
+
+Get the latest version from [Releases](https://github.com/projik/Just-the-BA/releases/latest):
+
+- **Mac with Apple silicon**: `Derek-mac-arm64.zip`. **Intel Mac**: `Derek-mac-x64.zip`. Needs macOS 14.2 or later, and `brew install whisper-cpp` for speech to text.
+- **Windows 10 or 11 (64-bit)**: `Derek-Windows-Setup.exe`. Speech to text is included.
+
+Derek isn't code-signed yet, so the first launch needs one extra click. The [install guide](https://projik.github.io/Just-the-BA/docs/install.html) walks through it, and [Your first meeting](https://projik.github.io/Just-the-BA/docs/first-meeting.html) covers setup.
+
+To publish a new version, push a tag such as `v0.2.0`. The **Release** workflow builds both platforms and creates the release.
 
 | Path | What it is |
 |---|---|
@@ -11,13 +24,13 @@ Derek is a small app for Mac and Windows (this repo is Just-the-BA). It listens 
 | `packages/panel` | The React ask-next panel (question, coverage chips, transcript) and the brief view, plus a browser demo. |
 | `fixtures/transcripts` | Fictional meetings for replay and tests. |
 
-## Install on a Mac
+## Build on a Mac
 
 You need macOS 14.2 or later, Node 20 or later, and Homebrew.
 
 ```bash
 brew install whisper-cpp           # the local speech-to-text server (whisper-server)
-git clone <this repo> Just-the-BA && cd Just-the-BA
+git clone https://github.com/projik/Just-the-BA.git && cd Just-the-BA
 npm install
 npm run package:mac                # builds "Derek.app"
 open apps/desktop/release/mac-arm64  # drag "Derek" into Applications, then open it
@@ -35,16 +48,13 @@ To try it without a meeting, click **Try with a recording…** and choose an aud
 
 To run from source instead of building the app, use `npm run app`. macOS then gives the permissions to your terminal app (Terminal, iTerm, VS Code), not to "Derek".
 
-## Install on Windows
+## Build on Windows
 
 Derek's Windows installer includes the speech-to-text engine (whisper.cpp's `whisper-server`), so there is nothing else to install. It needs Windows 10 or 11, 64-bit, on an Intel or AMD processor.
 
-**Get the installer.** Either:
+On a Windows PC with Node 20 or later: `git clone https://github.com/projik/Just-the-BA.git`, `cd Just-the-BA`, `npm install`, `npm run package:win`. The installer is `apps\desktop\release\Derek-Setup-<version>.exe`. (Building on a Mac or Linux also needs Wine.) Every push also builds the installer in GitHub Actions: open **Actions → Windows installer**, then the latest run, and download it under Artifacts.
 
-- **From GitHub Actions.** Every push builds it on a Windows machine. Open the repo's **Actions** tab, then **Windows installer**, then the latest run, and download **Derek-Windows-installer** under Artifacts. You can also start a run there with **Run workflow**.
-- **Build it yourself on a Windows PC** with Node 20 or later: `git clone <this repo> Just-the-BA`, `cd Just-the-BA`, `npm install`, `npm run package:win`. The installer is `apps\desktop\release\Derek-Setup-<version>.exe`. (Building on a Mac or Linux also needs Wine.)
-
-**Install.** Run `Derek-Setup-<version>.exe`. The installer isn't signed, so Windows SmartScreen says it "protected your PC": click **More info**, then **Run anyway**. If the PC lacks the Microsoft Visual C++ runtime that speech to text needs, the installer adds it. (If it was built without the runtime and it is missing, Derek says so and links to Microsoft's download.)
+The installer isn't signed, so Windows SmartScreen says it "protected your PC": click **More info**, then **Run anyway**. If the PC lacks the Microsoft Visual C++ runtime that speech to text needs, the installer adds it.
 
 Then set it up as on a Mac: download the speech model, add an AI provider, and start a meeting. Windows doesn't ask about call audio: Derek hears whatever plays on your default speakers or headset, so make sure your call app uses that device. If Derek can't hear you, open **Settings → Privacy & security → Microphone** and turn on **Let desktop apps access your microphone**. Keys and transcripts are encrypted with Windows' own protection for your account.
 

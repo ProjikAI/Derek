@@ -836,7 +836,7 @@ if (!gotLock) {
       try {
         const ctxFile = process.env.JTBA_E2E_CONTEXT;
         await startSession({
-          title: "E2E",
+          title: process.env.JTBA_E2E_TITLE || "E2E",
           simulate: process.env.JTBA_SIMULATE_CALL || undefined,
           templateId: process.env.JTBA_TEMPLATE,
           client: process.env.JTBA_E2E_CLIENT,

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a7bd5"/>
+      <stop offset="1" stop-color="#1e3f8a"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6c9a5"/>
+      <stop offset="1" stop-color="#e9ad84"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a3a26"/>
+      <stop offset="1" stop-color="#3f2617"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e3e8f2"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#0b1a3d" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- macOS tile -->
+  <g filter="url(#drop)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  </g>
+
+  <g clip-path="url(#tile)">
+    <!-- soft light behind the head -->
+    <circle cx="512" cy="454" r="330" fill="#ffffff" opacity="0.08"/>
+
+    <!-- shoulders: navy jacket, white shirt -->
+    <path d="M190 960 C200 800 300 730 420 712 L604 712 C724 730 824 800 834 960 Z" fill="#203a6b"/>
+    <path d="M430 712 L512 840 L594 712 Z" fill="url(#shirt)"/>
+    <path d="M430 712 L470 700 L512 772 L554 700 L594 712 L512 840 Z" fill="url(#shirt)"/>
+    <!-- lapels -->
+    <path d="M420 712 L512 870 L470 960 L360 960 L372 760 Z" fill="#2a4a85"/>
+    <path d="M604 712 L512 870 L554 960 L664 960 L652 760 Z" fill="#2a4a85"/>
+
+    <!-- neck -->
+    <path d="M452 610 L572 610 L578 712 C548 748 476 748 446 712 Z" fill="#e3a57d"/>
+
+    <!-- ears -->
+    <ellipse cx="318" cy="470" rx="36" ry="54" fill="#eab08a"/>
+    <ellipse cx="706" cy="470" rx="36" ry="54" fill="#eab08a"/>
+
+    <!-- head -->
+    <path d="M512 232 C640 232 702 320 702 448 C702 586 618 676 512 676 C406 676 322 586 322 448 C322 320 384 232 512 232 Z" fill="url(#skin)"/>
+
+    <!-- hair: neat side part -->
+    <path d="M318 452 C300 300 380 196 520 196 C650 196 726 284 708 452 C696 390 684 350 650 318 C590 352 470 358 392 318 C360 348 336 392 318 452 Z" fill="url(#hair)"/>
+    <path d="M392 318 C450 290 520 262 600 262 C560 292 500 316 392 318 Z" fill="#6e4a32" opacity="0.6"/>
+
+    <!-- eyebrows -->
+    <path d="M392 404 C420 386 458 384 484 396" stroke="#4a2f1e" stroke-width="16" stroke-linecap="round" fill="none"/>
+    <path d="M540 396 C566 384 604 386 632 404" stroke="#4a2f1e" stroke-width="16" stroke-linecap="round" fill="none"/>
+
+    <!-- glasses -->
+    <g fill="none" stroke="#1d2433" stroke-width="13">
+      <rect x="376" y="420" width="122" height="96" rx="38"/>
+      <rect x="526" y="420" width="122" height="96" rx="38"/>
+      <path d="M498 458 C506 448 518 448 526 458"/>
+      <path d="M376 452 L332 440"/>
+      <path d="M648 452 L692 440"/>
+    </g>
+    <rect x="382" y="426" width="110" height="84" rx="32" fill="#ffffff" opacity="0.12"/>
+    <rect x="532" y="426" width="110" height="84" rx="32" fill="#ffffff" opacity="0.12"/>
+
+    <!-- eyes -->
+    <circle cx="437" cy="470" r="15" fill="#2a1b12"/>
+    <circle cx="587" cy="470" r="15" fill="#2a1b12"/>
+    <circle cx="442" cy="465" r="5" fill="#ffffff"/>
+    <circle cx="592" cy="465" r="5" fill="#ffffff"/>
+
+    <!-- nose -->
+    <path d="M512 500 C506 530 498 548 504 560 C510 566 524 566 532 560" stroke="#c98762" stroke-width="10" stroke-linecap="round" fill="none"/>
+
+    <!-- cheeks -->
+    <ellipse cx="410" cy="560" rx="34" ry="20" fill="#f19c86" opacity="0.35"/>
+    <ellipse cx="614" cy="560" rx="34" ry="20" fill="#f19c86" opacity="0.35"/>
+
+    <!-- smile -->
+    <path d="M454 592 C482 624 542 624 570 592" stroke="#8a3f2c" stroke-width="14" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>

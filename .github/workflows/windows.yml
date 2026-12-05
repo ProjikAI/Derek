@@ -5,7 +5,8 @@ name: Windows installer
 on:
   workflow_dispatch:
   push:
-    paths-ignore: ["**.md"]
+    branches: ["**"]
+    paths-ignore: ["**.md", "site/**", ".github/workflows/pages.yml", ".github/workflows/release.yml"]
 
 permissions:
   contents: read

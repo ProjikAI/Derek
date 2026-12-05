@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { exitMessage, findWhisperServer } from "../src/main/whisper.js";
 
 describe("findWhisperServer", () => {
@@ -10,6 +10,7 @@ describe("findWhisperServer", () => {
   const onPath = path.join(dir, "bin");
   mkdirSync(bundled);
   mkdirSync(onPath);
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   it("uses the copy bundled with the app before PATH, with Windows program names", () => {
     writeFileSync(path.join(bundled, "whisper-server.exe"), "x");

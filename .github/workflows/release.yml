@@ -1,0 +1,86 @@
+# Push a version tag (for example v0.2.0) to build Derek for Mac and Windows and publish a
+# GitHub release. The file names stay the same from release to release, so the website's
+# download links (releases/latest/download/...) always point at the newest version.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build the Mac apps
+        run: |
+          npm run build -w @just-the-ba/engine
+          npm run build -w @just-the-ba/panel
+          cd apps/desktop
+          npm run build
+          npx electron-builder --mac zip --arm64 --x64 --publish never \
+            -c.extraMetadata.version="${GITHUB_REF_NAME#v}" \
+            -c.mac.artifactName='Derek-mac-${arch}.${ext}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: apps/desktop/release/Derek-mac-*.zip
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build the Windows installer
+        shell: bash
+        run: |
+          npm run build -w @just-the-ba/engine
+          npm run build -w @just-the-ba/panel
+          cd apps/desktop
+          npm run build
+          node scripts/fetch-whisper.mjs
+          npx electron-builder --win nsis --x64 --publish never \
+            -c.extraMetadata.version="${GITHUB_REF_NAME#v}" \
+            -c.nsis.artifactName='Derek-Windows-Setup.${ext}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: apps/desktop/release/Derek-Windows-Setup.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Derek ${GITHUB_REF_NAME#v}" \
+            --generate-notes

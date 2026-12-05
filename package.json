@@ -18,12 +18,14 @@
     "demo": "npm run dev -w @just-the-ba/panel",
     "app": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run dev -w just-the-ba",
     "package:mac": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run package -w just-the-ba",
-    "package:win": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run package:win -w just-the-ba"
+    "package:win": "npm run build -w @just-the-ba/engine && npm run build -w @just-the-ba/panel && npm run package:win -w just-the-ba",
+    "site": "node scripts/build-site.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
+    "marked": "^15.0.12",
     "typescript": "^6.0.3"
   }
 }

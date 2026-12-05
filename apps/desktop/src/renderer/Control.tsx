@@ -3,7 +3,7 @@ import type { Template } from "@just-the-ba/engine";
 import { api, type AppStatus, type ContextDoc, type SessionRow, type Settings, type TemplateEntry, type WhisperModelId } from "./api.js";
 import { MeetingContext } from "./MeetingContext.js";
 import { AiModels } from "./AiModels.js";
-import { setPlatform, thisDevice } from "./platform.js";
+import { hotkeyLabel, setPlatform, thisDevice } from "./platform.js";
 import { blankTemplate, TemplateEditor } from "./TemplateEditor.js";
 
 const MODELS: { id: WhisperModelId; label: string }[] = [
@@ -238,7 +238,7 @@ export function Control() {
             </p>
           )}
           <p className="muted small">
-            Or press {(settings.hotkeys.start ?? "").replace("Control", "⌃").replace("Alt", "⌥").replace(/\+/g, "")} anywhere. Use headphones if you can: the app removes your speakers' echo, but headphones are cleaner.
+            Or press {hotkeyLabel(settings.hotkeys.start ?? "")} anywhere. Use headphones if you can: the app removes your speakers' echo, but headphones are cleaner.
           </p>
         </section>
       )}
