@@ -84,9 +84,17 @@ jobs:
         run: |
           ls -l dist
           # If the release was already created on GitHub (Releases → Draft a new release),
-          # add the downloads to it; otherwise create it.
+          # add the downloads it doesn't have yet; otherwise create it. A download that is
+          # already there is never replaced, so a re-run can't break a working link.
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            have="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+            for f in dist/*; do
+              if grep -qxF "$(basename "$f")" <<<"$have"; then
+                echo "$(basename "$f") is already on the release; leaving it"
+              else
+                gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY"
+              fi
+            done
           else
             gh release create "$GITHUB_REF_NAME" dist/* \
               --repo "$GITHUB_REPOSITORY" \
