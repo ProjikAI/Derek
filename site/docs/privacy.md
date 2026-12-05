@@ -5,7 +5,7 @@ order: 9
 ---
 # Privacy and your data
 
-Derek sits in on conversations that are often confidential. Here is exactly what happens to them.
+Derek sits in on conversations that are often confidential. This page covers what he keeps, what he sends, and where.
 
 ## What stays on your computer
 
@@ -30,11 +30,11 @@ If that isn't acceptable for a client:
 - add them to **Local-only clients** in [Settings](settings.html), and nothing about their meetings goes to a cloud AI; or
 - run [every job on a local model](ai-models.html#local), so nothing leaves your computer for any meeting.
 
-## What Derek never does
+## What Derek doesn't do
 
-- No account, sign-up or licence check.
-- No analytics, telemetry or crash reporting.
-- No network calls except to download the speech model you pick, and to the AI providers you set up.
+- He doesn't ask you to sign up, and he doesn't check a licence.
+- He doesn't collect analytics or telemetry, and he doesn't send crash reports.
+- The only network calls he makes are to download the speech model you pick, and to the AI providers you set up.
 
 ## The panel and screen sharing
 

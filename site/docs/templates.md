@@ -41,4 +41,4 @@ Click **+ New template** to start from scratch.
   - **Things to find out**: the facts in the area. Each has a name, **Answered when** (what a good answer looks like), and **Question that would fill it**. The AI reads these.
   - **Keywords**: words that suggest a fact came up. Only Derek's offline rules use these; an AI model reads the descriptions instead.
 
-Every brief ends with a checklist of the template's areas, so a good template also makes a better brief.
+Every brief ends with a checklist of the template's areas, so time spent on a template shows up in the brief too.

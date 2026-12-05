@@ -37,7 +37,7 @@ The installer normally sets these up. Run the installer again. If the runtime me
 
 ## No questions appear
 
-Derek is quiet on purpose: he waits until the other person finishes and nobody is talking, and shows at most one question every 45 seconds. A few things that also stop questions:
+Derek is quiet on purpose. He waits until the other person finishes and nobody is talking, and shows at most one question every 45 seconds. These things also stop questions:
 
 - The AI model's key is missing or wrong. Open **AI models** and click **Test** on each job. If a call fails, Derek falls back to his built-in rules, which ask fewer, simpler questions.
 - The transcript is empty. Check the two hearing sections above.
@@ -60,4 +60,4 @@ After five minutes of silence, Derek ends the meeting and writes the brief. Chan
 
 ## The panel shows on my screen share
 
-It shouldn't: the panel is hidden from screen sharing and recording on both Mac and Windows 10 (version 2004) or later. Some older screen-sharing tools capture the whole display in a way that ignores this; share a single window instead.
+It shouldn't. The panel is hidden from screen sharing and recording on both Mac and Windows 10 (version 2004) or later. Some older screen-sharing tools capture the whole display in a way that ignores this; share a single window instead.

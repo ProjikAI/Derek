@@ -13,13 +13,13 @@ The panel floats in the top right corner of your screen, above your call. It's h
 
 When the other person finishes speaking and there's a gap worth asking about, a question appears under **Ask next**. Below it you see the words of theirs that prompted it, and which part of the checklist it fills.
 
-Derek is deliberately quiet:
+Derek keeps quiet on purpose:
 
-- a question only appears when nobody is talking;
-- at most one every 45 seconds;
-- 15 words or fewer, one question at a time, and never a leading question;
-- nothing you've already covered, skipped or been told;
-- a question that's no longer relevant expires after two of their turns or two minutes.
+- A question only appears when nobody is talking.
+- You get at most one every 45 seconds.
+- Each is a single question of 15 words or fewer, and never a leading one.
+- He doesn't ask about anything you've already covered, skipped or been told.
+- A question that's no longer relevant expires after two of their turns or two minutes.
 
 | Button | Shortcut on a Mac | On Windows | What it does |
 |---|---|---|---|
@@ -28,11 +28,11 @@ Derek is deliberately quiet:
 | Dig deeper | ⌃⌥G | Ctrl+Alt+G | Ask Derek for a follow-up on the current topic. |
 | Pin | ⌃⌥P | Ctrl+Alt+P | Keep it for later: pinned questions come back before you leave. |
 
-You don't need to tell Derek when you ask one of his questions: he notices, and checks whether it was answered.
+You don't need to tell Derek when you ask one of his questions. He notices, and checks whether it was answered.
 
 ## Coverage
 
-The **Coverage** card shows the areas of your [template](templates.html). An area turns half-filled when it's been touched on, and filled when everything in it is known. It's a quick way to see what you haven't talked about yet.
+The **Coverage** card shows the areas of your [template](templates.html). An area turns half-filled when it's been touched on, and filled when everything in it is known. Glance at it to see what you haven't talked about yet.
 
 ## Before you leave
 

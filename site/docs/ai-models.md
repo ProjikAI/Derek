@@ -7,7 +7,7 @@ order: 7
 
 ![Choosing a provider and model for each job](../assets/shots/ai-models.webp){.shot-wide}
 
-Derek uses AI for three jobs. Each can use a different provider and model, so you can keep costs down without losing quality where it counts.
+Derek uses AI for three jobs. Each can use a different provider and model, so you can put a cheap model on the job that runs most often and a stronger one on the brief.
 
 | Job | When it runs | Pick |
 |---|---|---|
@@ -15,7 +15,7 @@ Derek uses AI for three jobs. Each can use a different provider and model, so yo
 | **Questions** | About every 30 seconds. Also turns a position description into a checklist | A model with good judgement |
 | **Brief** | Once, after the meeting | Your best model |
 
-Speech to text never uses these: it always runs on your computer.
+Speech to text doesn't use these. It always runs on your computer.
 
 ## Providers
 
@@ -36,7 +36,7 @@ Click **Test** to send one small request. It checks the key, the model, and that
 
 ## Run everything on your computer {#local}
 
-With [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai), nothing leaves your computer at all.
+With [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai), nothing leaves your computer.
 
 1. Install one, download a model in it, and start it. In LM Studio, start the local server.
 2. In Derek, add **Ollama** or **LM Studio**, click **Load models**, and choose it for each job.
@@ -47,7 +47,7 @@ Local models need to be fairly capable to write good questions and briefs. Large
 
 ## When the AI is slow or fails
 
-If a request fails or takes too long, Derek uses his built-in rules for that moment and carries on, so the meeting never stops. A job with no working model uses the built-in rules all the time. They work, but their questions are much more generic.
+If a request fails or takes too long, Derek uses his built-in rules for that moment and carries on, so the meeting keeps going. A job with no working model uses the built-in rules all the time. They work, but their questions are much more generic.
 
 ## What it costs
 

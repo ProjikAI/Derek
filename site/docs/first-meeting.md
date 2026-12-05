@@ -5,7 +5,7 @@ order: 3
 ---
 # Your first meeting
 
-Setting up takes a few minutes. Open Derek and work down the **Setup** section of the main window. Once everything has a green dot, Setup folds itself away and shows a one-line summary.
+Setting up takes a few minutes. Open Derek and work down the **Setup** section of the main window. Once everything has a green dot, Setup folds away and shows a one-line summary.
 
 ## 1. Download the speech model {#speech}
 
@@ -27,7 +27,7 @@ Open **AI models**. Anthropic, OpenAI and OpenRouter are listed already under **
 
 Click **Test** next to each job to check it works.
 
-Want something else, or to keep everything on your computer? See [AI models](ai-models.html). Without any AI model, Derek still runs on built-in rules, but his questions are much less specific.
+For another provider, or to keep everything on your computer, see [AI models](ai-models.html). Without any AI model, Derek still runs on built-in rules, but his questions are much less specific.
 
 ## 3. Try it with a recording
 

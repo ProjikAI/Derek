@@ -7,7 +7,7 @@ order: 5
 
 ![The New meeting form with a client brief attached](../assets/shots/step-before.webp){.shot-small .right}
 
-The better Derek knows the situation, the better his questions. The **Before the meeting** part of the **New meeting** form lets you tell him what's already known, so he asks about the gaps instead of what you've already been told.
+Derek asks better questions when he knows the situation. Use the **Before the meeting** part of the **New meeting** form to tell him what's already known, so he asks about the gaps.
 
 ## Name the client
 
@@ -17,9 +17,9 @@ Type the client's name in **Client**. Derek groups meetings by client, so he can
 
 When you name a client you've met before, Derek offers to **Pick up from** the last meeting with them (and up to two before it):
 
-- facts answered then are marked as known from the start, and never asked again;
-- their briefs go to the AI as background;
-- questions you didn't get to come back as **From the last meeting**.
+- Facts answered then are marked as known from the start, and Derek doesn't ask about them again.
+- Their briefs go to the AI as background.
+- Questions you didn't get to come back as **From the last meeting**.
 
 Untick the box to start fresh.
 
@@ -33,7 +33,7 @@ A scanned PDF has no text to read. Paste the text instead.
 
 ## Job interviews {#job-interviews}
 
-Interviewing someone? Pick the **Job interview** template, put the candidate's name in **Client**, and attach the position description.
+To interview someone, pick the **Job interview** template, put the candidate's name in **Client**, and attach the position description.
 
 - Derek turns its requirements into a checklist, shown at the top of the coverage card as **From** and the document's name.
 - During the interview, he prompts you for a real example against each requirement.
