@@ -88,14 +88,17 @@ jobs:
           # never replaced, so a re-run can't break a working link. An empty placeholder left
           # by a failed upload doesn't count as complete, and is replaced.
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            complete="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets \
-              --jq '.assets[] | select(.state == "uploaded" and .size > 0) | .name')"
             for f in dist/*; do
-              if grep -qxF "$(basename "$f")" <<<"$complete"; then
-                echo "$(basename "$f") is already on the release; leaving it"
-              else
-                gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" --clobber
-              fi
+              name="$(basename "$f")"
+              # Look at the release again just before each file, in case it changed meanwhile.
+              # Prints "complete", "placeholder", or nothing when the file isn't there.
+              state="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets \
+                --jq ".assets[] | select(.name == \"$name\") | if .state == \"uploaded\" and .size > 0 then \"complete\" else \"placeholder\" end")"
+              case "$state" in
+                complete) echo "$name is already on the release; leaving it" ;;
+                placeholder) gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" --clobber ;;
+                *) gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" ;;
+              esac
             done
           else
             gh release create "$GITHUB_REF_NAME" dist/* \
