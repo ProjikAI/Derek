@@ -5,6 +5,7 @@
   "private": true,
   "description": "Derek sits in on your discovery calls and shows one well-timed question to ask next, then writes the brief.",
   "license": "MIT",
+  "author": "David Baxter",
   "main": "dist/main.cjs",
   "scripts": {
     "build": "tsup && vite build && cp build/icon.png dist/icon.png",
@@ -100,9 +101,9 @@
       "include": "build/installer.nsh",
       "artifactName": "Derek-Setup-${version}.exe",
       "shortcutName": "Derek"
-    }
+    },
+    "copyright": "Copyright © 2026 Projik AI Pty Ltd"
   },
-  "author": "David Baxter",
   "dependencies": {
     "mammoth": "^1.11.0",
     "unpdf": "^1.3.2"
