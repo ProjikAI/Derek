@@ -59,7 +59,10 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         const s = toEpoch(ex.startDate, tzidOf(ex, "dtstart"));
         const e = ex.endDate ? toEpoch(ex.endDate, tzidOf(ex, "dtend") ?? tzidOf(ex, "dtstart")) : s;
         const list = ranges.get(ex.uid) ?? [];
-        const clock = wallSeconds(ex.startDate) - wallSeconds(ex.recurrenceId);
+        // Both read by the series' own clock, in case the feed wrote RECURRENCE-ID in another zone.
+        const master = masters.get(ex.uid);
+        const from = master && !ex.recurrenceId.isDate ? seriesClock(at, master) : ex.recurrenceId;
+        const clock = wallSeconds(ex.startDate) - wallSeconds(from);
         list.push({ from: at, shift: s - at, clock, length: Math.max(0, e - s), item: ex });
         list.sort((a, b) => a.from - b.from);
         ranges.set(ex.uid, list);
@@ -107,7 +110,8 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         // The latest "this and following" change before this slot moves it.
         const move = moves.filter((m) => m.from < slot).pop();
         if (move) {
-          const shifted = next.clone();
+          // An extra date (RDATE) can be written in another zone: read it by the series' clock first.
+          const shifted = next.isDate ? next.clone() : seriesClock(slot, ev);
           shifted.adjust(0, 0, 0, move.clock);
           // The same clock reading, in the changed meeting's time zone.
           const t = move.item.startDate.clone();
@@ -135,6 +139,24 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
   out.sort((a, b) => a.start - b.start);
   const name = cal.getFirstPropertyValue("x-wr-calname");
   return { name: typeof name === "string" ? name : undefined, events: out };
+}
+
+/** The clock reading of a moment in a series' own time zone (named, UTC or this computer's). */
+function seriesClock(ms: number, series: ICAL.Event): ICAL.Time {
+  const start = series.startDate;
+  const zoneId = start.zone?.tzid;
+  const utc = zoneId === "UTC" || zoneId === "Z" || start.zone === ICAL.Timezone.utcTimezone;
+  const iana = utc ? undefined : ianaZone(tzidOf(series, "dtstart") ?? zoneId);
+  const d = new Date(utc ? ms : iana ? ms + zoneOffset(iana, ms) : ms - new Date(ms).getTimezoneOffset() * 60_000);
+  return ICAL.Time.fromData({
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    hour: d.getUTCHours(),
+    minute: d.getUTCMinutes(),
+    second: d.getUTCSeconds(),
+    isDate: false,
+  });
 }
 
 /** A time's clock reading in seconds, ignoring its time zone. */
