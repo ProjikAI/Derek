@@ -18,6 +18,7 @@ Derek sits in on your client calls. He listens to both sides, keeps a checklist 
 ## Go further
 
 - [Before the meeting](context.html): name the client, pick up from earlier meetings, and attach a brief or email thread.
+- [Your calendar](calendar.html): fill in meetings from Google, Outlook or Apple calendars, and have Derek pop up when a call starts.
 - [Job interviews](context.html#job-interviews): attach a position description and get an example for every requirement.
 - [Templates](templates.html): the checklists Derek works through, and how to change them.
 - [AI models](ai-models.html): choose a provider and model for each job, or run everything on your own computer.

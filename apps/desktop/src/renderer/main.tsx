@@ -7,6 +7,7 @@ import "./app.css";
 import { api } from "./api.js";
 import { startCapture } from "./capture.js";
 import { Control } from "./Control.js";
+import { PromptWindow } from "./Prompt.js";
 import { hotkeyLabel } from "./platform.js";
 
 function PanelWindow() {
@@ -43,7 +44,7 @@ document.documentElement.dataset.view = view;
 if (view === "capture") {
   void startCapture();
 } else {
-  const App = view === "panel" ? PanelWindow : view === "brief" ? BriefWindow : Control;
+  const App = view === "panel" ? PanelWindow : view === "brief" ? BriefWindow : view === "prompt" ? PromptWindow : Control;
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />

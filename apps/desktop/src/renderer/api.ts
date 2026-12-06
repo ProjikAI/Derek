@@ -1,4 +1,7 @@
 import type { Brief, PanelAction, PanelState, Template } from "@just-the-ba/engine";
+import type { EventSummary, MeetingPrefill } from "../calendar/types.js";
+
+export type { EventSummary, MeetingPrefill };
 
 export interface TemplateEntry extends Template {
   source: "built-in" | "edited" | "custom";
@@ -73,6 +76,34 @@ export interface AppStatus {
   exportDir: string;
 }
 
+export interface CalendarSettings {
+  feeds: { id: string; name: string }[];
+  useMac: boolean;
+  remindMinutes: number;
+  popOnCall: boolean;
+  popUnscheduled: boolean;
+  myEmails: string[];
+  clientDomains: Record<string, string>;
+}
+
+export interface CalendarStatus {
+  sources: { id: string; name: string; kind: "link" | "mac"; checkedAt?: number; meetings?: number; error?: string }[];
+  mac: { available: boolean; access?: "granted" | "denied" | "not-determined" };
+  detection: { available: boolean; reason?: string };
+  upcoming: EventSummary[];
+  me: { emails: string[]; guessed: boolean };
+}
+
+export interface PromptInfo {
+  kind: "reminder" | "call";
+  eventId?: string;
+  title: string;
+  start?: number;
+  client?: string;
+  app?: string;
+  people: string[];
+}
+
 export interface Settings {
   owner: string;
   defaultTemplate: string;
@@ -83,6 +114,7 @@ export interface Settings {
   exportDir: string;
   idleEndMinutes: number;
   hotkeys: Record<string, string>;
+  calendar: CalendarSettings;
 }
 
 export interface SessionRow {
@@ -111,7 +143,8 @@ export interface JtbaApi {
   saveTemplate(t: Template): Promise<TemplateEntry>;
   deleteTemplate(id: string): Promise<void>;
   getSettings(): Promise<Settings>;
-  setSettings(patch: Partial<Settings>): Promise<Settings>;
+  /** `calendar` may be partial: only the preferences that changed. */
+  setSettings(patch: Partial<Omit<Settings, "calendar">> & { calendar?: Partial<CalendarSettings> }): Promise<Settings>;
   addProvider(kind: string): Promise<ProviderStatus>;
   updateProvider(id: string, patch: { name?: string; baseUrl?: string }): Promise<void>;
   removeProvider(id: string): Promise<void>;
@@ -131,6 +164,7 @@ export interface JtbaApi {
     simulate?: string;
     context?: ContextDoc[];
     usePrevious?: boolean;
+    calendarEventId?: string;
   }): Promise<{ id: string }>;
   chooseContext(): Promise<(ContextDoc | { name: string; error: string })[]>;
   clientHistory(client: string): Promise<ClientHistory | undefined>;
@@ -140,7 +174,20 @@ export interface JtbaApi {
   deleteSession(id: string): Promise<void>;
   openBriefs(): Promise<string>;
   openLog(): Promise<string>;
-  openPrivacy(which: "microphone" | "screen"): Promise<void>;
+  openPrivacy(which: "microphone" | "screen" | "calendars"): Promise<void>;
+  calendar(): Promise<CalendarStatus>;
+  onCalendar(cb: (c: CalendarStatus) => void): () => void;
+  addCalendar(name: string, link: string): Promise<CalendarStatus>;
+  removeCalendar(id: string): Promise<CalendarStatus>;
+  refreshCalendar(): Promise<CalendarStatus>;
+  setMacCalendar(on: boolean): Promise<CalendarStatus>;
+  calendarPrefill(id: string): Promise<MeetingPrefill | undefined>;
+  forgetClientDomain(domain: string): Promise<Settings>;
+  onPrefill(cb: (p: MeetingPrefill | null) => void): () => void;
+
+  prompt(): Promise<PromptInfo | undefined>;
+  onPrompt(cb: (p: PromptInfo) => void): () => void;
+  promptAction(action: "start" | "details" | "dismiss"): Promise<void>;
 }
 
 declare global {

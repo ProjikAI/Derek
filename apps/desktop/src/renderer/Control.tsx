@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Template } from "@just-the-ba/engine";
-import { api, type AppStatus, type ContextDoc, type SessionRow, type Settings, type TemplateEntry, type WhisperModelId } from "./api.js";
+import {
+  api,
+  type AppStatus,
+  type CalendarStatus,
+  type ContextDoc,
+  type MeetingPrefill,
+  type SessionRow,
+  type Settings,
+  type TemplateEntry,
+  type WhisperModelId,
+} from "./api.js";
+import { CalendarSettings, UpNext } from "./Calendar.js";
 import { MeetingContext } from "./MeetingContext.js";
 import { AiModels } from "./AiModels.js";
 import { hotkeyLabel, setPlatform, thisDevice } from "./platform.js";
@@ -54,21 +65,37 @@ export function Control() {
   const [docs, setDocs] = useState<ContextDoc[]>([]);
   const [usePrevious, setUsePrevious] = useState(true);
   const [aiOpen, setAiOpen] = useState(false);
+  const [cal, setCal] = useState<CalendarStatus>();
+  const [eventId, setEventId] = useState<string>();
   const [, tick] = useState(0);
+
+  /** Fill the new-meeting form in from a calendar meeting. */
+  const applyPrefill = useCallback((p: MeetingPrefill | null | undefined) => {
+    if (!p) return;
+    setTitle(p.title);
+    setClient(p.client ?? "");
+    setEventId(p.eventId);
+    setDocs((d) => [...d.filter((x) => x.name !== "Calendar invite"), ...(p.doc ? [p.doc] : [])]);
+  }, []);
 
   useEffect(() => {
     void api().status().then(setSt);
     void api().getSettings().then(setSettings);
     void api().templates().then(setTemplates);
+    void api().calendar().then(setCal);
     const offS = api().onStatus(setSt);
     const offE = api().onError(setError);
+    const offC = api().onCalendar(setCal);
+    const offP = api().onPrefill(applyPrefill);
     const t = setInterval(() => tick((x) => x + 1), 1000);
     return () => {
       offS();
       offE();
+      offC();
+      offP();
       clearInterval(t);
     };
-  }, []);
+  }, [applyPrefill]);
 
   const run = useCallback(async (fn: () => Promise<unknown>) => {
     setError(undefined);
@@ -120,8 +147,10 @@ export function Control() {
         simulate,
         context: docs,
         usePrevious,
+        calendarEventId: simulate ? undefined : eventId,
       });
       setDocs([]);
+      setEventId(undefined);
     });
   const localOnly = !!client.trim() && settings.localOnlyClients.some((c) => c.toLowerCase() === client.trim().toLowerCase());
 
@@ -183,6 +212,7 @@ export function Control() {
       ) : (
         <section className="card">
           <h2>New meeting</h2>
+          <UpNext cal={cal} selected={eventId} onUse={(e) => void run(async () => applyPrefill(await api().calendarPrefill(e.id)))} />
           <label className="field">
             Title
             <input value={title} placeholder="Discovery call" onChange={(e) => setTitle(e.target.value)} />
@@ -384,6 +414,16 @@ export function Control() {
             </div>
           </div>
         )}
+      </details>
+
+      <details className="card">
+        <summary>
+          <h2>Calendar</h2>
+          <span className="setup-summary small muted">
+            {cal?.sources.length ? `${cal.sources.length} ${cal.sources.length === 1 ? "calendar" : "calendars"}` : "Not set up"}
+          </span>
+        </summary>
+        <CalendarSettings cal={cal} setCal={setCal} settings={settings} setSettings={setSettings} run={run} busy={busy} />
       </details>
 
       <details className="card" id="ai-models" open={aiOpen} onToggle={(e) => setAiOpen((e.target as HTMLDetailsElement).open)}>

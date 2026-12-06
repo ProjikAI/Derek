@@ -1,0 +1,55 @@
+BEGIN:VCALENDAR
+METHOD:PUBLISH
+PRODID:Microsoft Exchange Server 2010
+VERSION:2.0
+X-WR-CALNAME:Calendar
+BEGIN:VTIMEZONE
+TZID:AUS Eastern Standard Time
+BEGIN:STANDARD
+DTSTART:16010101T030000
+TZOFFSETFROM:+1100
+TZOFFSETTO:+1000
+RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=1SU;BYMONTH=4
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:16010101T020000
+TZOFFSETFROM:+1000
+TZOFFSETTO:+1100
+RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=1SU;BYMONTH=10
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+DESCRIPTION:Hi all\, looking forward to walking through the tender.\n\n____
+ ____________________________________________________________________________
+ _____\nMicrosoft Teams meeting\nJoin on your computer\, mobile app or room de
+ vice\nClick here to join the meeting<https://teams.microsoft.com/l/meetup-joi
+ n/19%3ameeting_abc%40thread.v2/0?context=%7b%22Tid%22%3a%22x%22%7d>\nMeeting 
+ ID: 123 456 789 012\nPasscode: Ab3dEf\nDownload Teams | Join on the web\nLearn
+  More | Meeting options\n_____________________________________________________
+ ___________________________\n
+UID:040000008200E00074C5B7101A82E00800000000
+SUMMARY:Initech tender walkthrough
+DTSTART;TZID=AUS Eastern Standard Time:20261208T140000
+DTEND;TZID=AUS Eastern Standard Time:20261208T150000
+CLASS:PUBLIC
+PRIORITY:5
+DTSTAMP:20261201T000000Z
+TRANSP:OPAQUE
+STATUS:CONFIRMED
+SEQUENCE:0
+LOCATION:Microsoft Teams Meeting
+ORGANIZER;CN=Peter Gibbons:mailto:peter@initech.example
+ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=Sam Lee:mailto:sam@example-consulting.com
+X-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%22Tid%22%3a%22x%22%7d
+END:VEVENT
+BEGIN:VEVENT
+UID:monthly-review
+SUMMARY:Monthly review
+DTSTART;TZID=AUS Eastern Standard Time:20260901T160000
+DTEND;TZID=AUS Eastern Standard Time:20260901T170000
+RRULE:FREQ=MONTHLY;BYDAY=2TU
+DTSTAMP:20261201T000000Z
+ORGANIZER;CN=Sam Lee:mailto:sam@example-consulting.com
+ATTENDEE;PARTSTAT=ACCEPTED;CN=Client Person:mailto:cp@initech.example
+END:VEVENT
+END:VCALENDAR

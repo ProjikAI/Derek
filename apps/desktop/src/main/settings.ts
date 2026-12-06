@@ -21,6 +21,28 @@ export interface ModelRef {
 
 export type Role = "fast" | "slow" | "brief";
 
+/** A calendar subscription link. The link itself is private, so it's sealed in the Keychain. */
+export interface CalendarFeed {
+  id: string;
+  name: string;
+}
+
+export interface CalendarSettings {
+  feeds: CalendarFeed[];
+  /** Read the Mac's Calendar app (and the accounts added to it). */
+  useMac: boolean;
+  /** Pop up this many minutes before a meeting starts; 0 for never. */
+  remindMinutes: number;
+  /** Pop up when a call app starts using the microphone. */
+  popOnCall: boolean;
+  /** ...even when there's no meeting in the calendar. */
+  popUnscheduled: boolean;
+  /** Your addresses; empty means Derek guesses them from the calendars. */
+  myEmails: string[];
+  /** Email domain → client name, learned from the meetings you start from the calendar. */
+  clientDomains: Record<string, string>;
+}
+
 export interface Settings {
   owner: string;
   defaultTemplate: string;
@@ -47,6 +69,7 @@ export interface Settings {
   exportDir: string;
   idleEndMinutes: number;
   hotkeys: Record<"start" | "next" | "dismiss" | "dig_deeper" | "pin" | "mark_moment" | "pause", string>;
+  calendar: CalendarSettings;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -79,6 +102,15 @@ export const DEFAULT_SETTINGS: Settings = {
     pin: "Control+Alt+P",
     mark_moment: "Control+Alt+M",
     pause: "Control+Alt+Space",
+  },
+  calendar: {
+    feeds: [],
+    useMac: false,
+    remindMinutes: 1,
+    popOnCall: true,
+    popUnscheduled: false,
+    myEmails: [],
+    clientDomains: {},
   },
 };
 
@@ -113,6 +145,7 @@ export function loadSettings(): Settings {
       ai: migrateAi(raw),
       whisper: { ...DEFAULT_SETTINGS.whisper, ...raw.whisper },
       hotkeys: { ...DEFAULT_SETTINGS.hotkeys, ...raw.hotkeys },
+      calendar: { ...structuredClone(DEFAULT_SETTINGS.calendar), ...raw.calendar },
     };
   } catch {
     return structuredClone(DEFAULT_SETTINGS);
@@ -127,6 +160,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
     ai: patch.ai ? { providers: patch.ai.providers ?? cur.ai.providers, roles: { ...cur.ai.roles, ...patch.ai.roles }, seededDefaults: true } : cur.ai,
     whisper: { ...cur.whisper, ...patch.whisper },
     hotkeys: { ...cur.hotkeys, ...patch.hotkeys },
+    calendar: { ...cur.calendar, ...patch.calendar },
   };
   delete next.models;
   mkdirSync(app.getPath("userData"), { recursive: true });
@@ -197,6 +231,29 @@ export function setProviderKey(providerId: string, key: string): void {
 
 export function clearProviderKey(providerId: string): void {
   rmSync(sealed(keyFile(providerId)), { force: true });
+}
+
+/** Calendar subscription links are private (anyone with one can read the calendar), so they're sealed. */
+function calendarFile(feedId: string): string {
+  return `calendar-${feedId.replace(/[^\w-]/g, "_")}.sealed`;
+}
+
+// Automated tests on a machine with no keychain keep links in memory only (see test/e2e).
+const testLinks = process.env.JTBA_TEST_MEMORY_SECRETS ? new Map<string, string>() : undefined;
+
+export function setCalendarLink(feedId: string, url: string): void {
+  if (testLinks && !safeStorage.isEncryptionAvailable()) testLinks.set(feedId, url.trim());
+  else writeSealed(calendarFile(feedId), url.trim());
+}
+
+/** Reading may show a Keychain prompt, so only once calendars are being checked. */
+export function getCalendarLink(feedId: string): string | undefined {
+  return testLinks?.get(feedId) ?? readSealed(calendarFile(feedId));
+}
+
+export function clearCalendarLink(feedId: string): void {
+  testLinks?.delete(feedId);
+  rmSync(sealed(calendarFile(feedId)), { force: true });
 }
 
 export function hasSavedApiKey(): boolean {

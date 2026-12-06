@@ -149,3 +149,28 @@ progress { flex: 1; height: 8px; accent-color: var(--qp-accent); }
 .provider { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--qp-border); border-radius: 10px; }
 .ok-text { color: var(--ok); }
 .warn-text { color: color-mix(in srgb, var(--warn) 75%, var(--qp-text)); }
+
+/* Calendar: upcoming meetings in the New meeting card, and the Calendar card. */
+.upnext { display: flex; flex-direction: column; gap: 4px; }
+.upnext-list { list-style: none; margin: 0; padding: 0; }
+.upnext-list li { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 8px; }
+.upnext-list li.selected { background: color-mix(in srgb, var(--qp-accent) 12%, transparent); }
+.upnext-time { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--qp-muted); }
+.upnext-text { display: flex; flex-direction: column; min-width: 0; }
+.upnext-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upnext-text .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.indent { padding-left: 24px; }
+.help > summary { cursor: pointer; color: var(--qp-accent); }
+.help dl { margin: 6px 0; }
+.help dt { font-weight: 600; margin-top: 6px; }
+.help dd { margin: 2px 0 0; }
+
+/* The pop-up before a meeting or when a call starts: frameless, so drag it by the top. */
+html[data-view="prompt"], html[data-view="prompt"] body { background: var(--qp-surface); overflow: hidden; }
+.prompt { position: relative; padding: 4px 16px 14px; display: flex; flex-direction: column; gap: 6px; height: 100vh; border: 1px solid var(--qp-border); border-radius: 12px; }
+.prompt-drag { margin: 0 -16px; }
+.prompt-close { position: absolute; top: 10px; right: 10px; -webkit-app-region: no-drag; }
+.prompt-title { font-size: 16px; margin: 0; padding-right: 30px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.prompt-who { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt .row { margin-top: auto; -webkit-app-region: no-drag; }
+.card > .context-title { margin-top: 6px; }
