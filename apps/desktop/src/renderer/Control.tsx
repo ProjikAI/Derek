@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Template } from "@just-the-ba/engine";
 import {
   api,
@@ -69,13 +69,32 @@ export function Control() {
   const [eventId, setEventId] = useState<string>();
   const [, tick] = useState(0);
 
-  /** Fill the new-meeting form in from a calendar meeting. */
+  // Documents taken off the form when it switched to another meeting, so they can be put back.
+  const [setAside, setSetAside] = useState<ContextDoc[]>();
+  // The form as it is now, for applyPrefill (which is set up once).
+  const draft = useRef({ title, client, eventId, docs });
+  draft.current = { title, client, eventId, docs };
+
+  /**
+   * Fill the new-meeting form in from a calendar meeting. Documents you attached stay only if
+   * they're for this meeting: the same calendar meeting, or a form that was empty apart from
+   * them. Otherwise they're set aside, so one client's documents don't go into another's meeting.
+   */
   const applyPrefill = useCallback((p: MeetingPrefill | null | undefined) => {
     if (!p) return;
+    const cur = draft.current;
+    const mine = cur.docs.filter((x) => x.name !== "Calendar invite");
+    const forThisMeeting = cur.eventId === p.eventId || (!cur.eventId && !cur.title.trim() && !cur.client.trim());
+    const invite = p.doc ? [p.doc] : [];
     setTitle(p.title);
     setClient(p.client ?? "");
     setEventId(p.eventId);
-    setDocs((d) => [...d.filter((x) => x.name !== "Calendar invite"), ...(p.doc ? [p.doc] : [])]);
+    if (forThisMeeting || mine.length === 0) {
+      setDocs([...mine, ...invite]);
+    } else {
+      setDocs(invite);
+      setSetAside(mine);
+    }
   }, []);
 
   useEffect(() => {
@@ -151,6 +170,7 @@ export function Control() {
       });
       setDocs([]);
       setEventId(undefined);
+      setSetAside(undefined);
     });
   const localOnly = !!client.trim() && settings.localOnlyClients.some((c) => c.toLowerCase() === client.trim().toLowerCase());
 
@@ -231,6 +251,24 @@ export function Control() {
               ))}
             </select>
           </label>
+          {setAside && (
+            <p className="hint">
+              {setAside.length === 1 ? `"${setAside[0]!.name}" was` : `${setAside.length} documents were`} attached for another meeting, so Derek took{" "}
+              {setAside.length === 1 ? "it" : "them"} off.{" "}
+              <button
+                className="link"
+                onClick={() => {
+                  setDocs((d) => [...d, ...setAside]);
+                  setSetAside(undefined);
+                }}
+              >
+                Put back
+              </button>{" "}
+              <button className="link" onClick={() => setSetAside(undefined)}>
+                OK
+              </button>
+            </p>
+          )}
           <MeetingContext
             client={client}
             localOnly={localOnly}
