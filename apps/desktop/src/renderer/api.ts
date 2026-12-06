@@ -102,6 +102,8 @@ export interface PromptInfo {
   client?: string;
   app?: string;
   people: string[];
+  /** Start Derek opens the form first, to check a guessed client name. */
+  checkFirst?: boolean;
 }
 
 export interface Settings {

@@ -60,6 +60,8 @@ Derek pops up in the top right corner of your screen, without taking you away fr
 
 Click **Start Derek** to start the meeting straight away, already filled in, or **Change details…** to open the **New meeting** form first. Click **×** or press Esc to dismiss it: Derek won't pop up again for that meeting.
 
+If you have [local-only clients](settings.html) and Derek has only guessed the client's name from an email address, the button says **Check and start…** instead. It opens the **New meeting** form so you can check the client before anything starts. That way a private meeting can't go to your AI provider because of a near-miss name. Once you've started a meeting with someone from that company, Derek knows the name and starts straight away next time.
+
 Derek only pops up for meetings with someone else in them or a call link. He skips all-day events, cancelled meetings and meetings you've declined.
 
 ### Calls that aren't in your calendar
@@ -89,4 +91,4 @@ If the name is wrong, change it before you start. Derek then remembers your vers
 ## Privacy {#privacy}
 
 - Your calendar stays on your computer. Derek fetches it straight from your calendar provider and doesn't send it anywhere else.
-- Only the invite for a meeting you start goes to your AI provider, as the **Calendar invite** document, the same as a document you attach. For [local-only clients](settings.html), it stays on your computer.
+- Only the invite for a meeting you start goes to your AI provider, as the **Calendar invite** document, the same as a document you attach. For [local-only clients](settings.html), it stays on your computer. When the client's name is only a guess, Derek asks you to check it before he starts (see [Pop-ups](#popups)).

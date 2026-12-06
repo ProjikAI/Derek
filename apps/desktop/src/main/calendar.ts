@@ -16,6 +16,7 @@ import {
   guessMyEmails,
   makeMe,
   meetingForCall,
+  clientNeedsCheck,
   prefill,
   summary,
   upcoming,
@@ -59,6 +60,8 @@ export interface PromptInfo {
   client?: string;
   app?: string;
   people: string[];
+  /** Start Derek opens the form first, to check a guessed client name. */
+  checkFirst?: boolean;
 }
 
 export interface CalendarDeps {
@@ -419,7 +422,8 @@ function tick(): void {
 function promptFor(ev: CalendarEvent, kind: PromptInfo["kind"], m: Me, appName?: string): PromptInfo {
   const sm = summary(ev, m, known());
   const appLabel = appName ?? (ev.app === "meet" ? "Google Meet" : ev.app === "teams" ? "Teams" : ev.app === "zoom" ? "Zoom" : ev.app === "webex" ? "Webex" : undefined);
-  return { kind, eventId: ev.id, title: ev.title, start: ev.start, client: sm.client, app: appLabel, people: sm.people };
+  const p = prefill(ev, m, known());
+  return { kind, eventId: ev.id, title: ev.title, start: ev.start, client: sm.client, app: appLabel, people: sm.people, checkFirst: needsCheck(p) };
 }
 
 function onCallStarted(appName: string): void {
@@ -475,8 +479,19 @@ export async function promptAction(action: "start" | "details" | "dismiss"): Pro
     if (action !== "dismiss") deps.showDetails(undefined);
     return;
   }
+  // With local-only clients, a guessed client name could miss one of them and send a private
+  // meeting to the cloud: open the form so you can check the name first.
+  if (action === "start" && p && needsCheck(p)) {
+    deps.showDetails(p);
+    return;
+  }
   if (action === "start") await deps.startMeeting(p);
   else if (action === "details") deps.showDetails(p);
+}
+
+/** Whether Start Derek should open the form first: the client is a guess and you have local-only clients. */
+function needsCheck(p: MeetingPrefill): boolean {
+  return clientNeedsCheck(p, loadSettings().localOnlyClients);
 }
 
 /** Where the pop-up goes: the top right, like the panel, so it's near where the panel will be. */

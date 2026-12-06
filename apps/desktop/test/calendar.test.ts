@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { agendaText, findJoinUrl, ianaZone, parseIcs, plainText, wallTimeToEpoch } from "../src/calendar/ics.js";
 import {
+  clientNeedsCheck,
   dedupe,
   dueReminders,
   guessClient,
@@ -11,6 +12,7 @@ import {
   makeMe,
   meetingForCall,
   orgLabel,
+  prefill,
   upcoming,
 } from "../src/calendar/match.js";
 import type { CalendarEvent } from "../src/calendar/types.js";
@@ -98,6 +100,23 @@ describe("reading an Outlook feed", () => {
     const tender = only(cal.events, "Initech tender walkthrough");
     expect(guessClient(tender, me, known)).toBe("Initech");
     expect(guessClient(tender, me, { domains: { "initech.example": "Initech Pty Ltd" }, clients: [] })).toBe("Initech Pty Ltd");
+  });
+
+  it("asks to check a guessed client name when there are local-only clients", () => {
+    const tender = only(cal.events, "Initech tender walkthrough");
+    const guessed = prefill(tender, me, { domains: {}, clients: [] });
+    expect(guessed.client).toBe("Initech");
+    expect(guessed.clientSure).toBe(false);
+    // No local-only clients: nothing to protect, so Start Derek starts straight away.
+    expect(clientNeedsCheck(guessed, [])).toBe(false);
+    // A guess, with local-only clients it doesn't match: check first.
+    expect(clientNeedsCheck(guessed, ["Initrode"])).toBe(true);
+    // The guess is a local-only client: it stays on this computer anyway.
+    expect(clientNeedsCheck(guessed, ["initech"])).toBe(false);
+    // A name you used before for that email domain is sure.
+    const learned = prefill(tender, me, { domains: { "initech.example": "Initech Pty Ltd" }, clients: [] });
+    expect(learned.clientSure).toBe(true);
+    expect(clientNeedsCheck(learned, ["Initrode"])).toBe(false);
   });
 });
 

@@ -51,6 +51,8 @@ export interface MeetingPrefill {
   eventId: string;
   title: string;
   client?: string;
+  /** The client came from a name you used before for these email domains, not a guess. */
+  clientSure?: boolean;
   /** The invite, as a document Derek reads before the call. */
   doc?: { name: string; text: string };
 }

@@ -182,8 +182,20 @@ const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
  * No guess when everyone else is from your organisation or uses personal email.
  */
 export function guessClient(ev: CalendarEvent, me: Me, known: { domains: Record<string, string>; clients: string[] }): string | undefined {
+  return pickClient(ev, me, known).client;
+}
+
+/**
+ * The client, and whether Derek is sure of it: only a name you used before for one of these
+ * email domains counts as sure. Anything worked out from a domain's name is a guess.
+ */
+export function pickClient(ev: CalendarEvent, me: Me, known: { domains: Record<string, string>; clients: string[] }): { client?: string; sure: boolean } {
   const domains = clientDomains(ev, me);
-  for (const d of domains) if (known.domains[d]) return known.domains[d];
+  for (const d of domains) if (known.domains[d]) return { client: known.domains[d], sure: true };
+  return { client: guessFromName(domains, known), sure: false };
+}
+
+function guessFromName(domains: string[], known: { clients: string[] }): string | undefined {
   for (const d of domains) {
     const label = squash(orgLabel(d));
     // "Acme Corp" for acme-corp.com, or "Acme" for acme-corp.com when that's the name you use.
@@ -238,7 +250,21 @@ export function inviteDoc(ev: CalendarEvent, me: Me): { name: string; text: stri
 }
 
 export function prefill(ev: CalendarEvent, me: Me, known: { domains: Record<string, string>; clients: string[] }): MeetingPrefill {
-  return { eventId: ev.id, title: ev.title, client: guessClient(ev, me, known), doc: inviteDoc(ev, me) };
+  const { client, sure } = pickClient(ev, me, known);
+  return { eventId: ev.id, title: ev.title, client, clientSure: sure, doc: inviteDoc(ev, me) };
+}
+
+/**
+ * Whether to check the client before starting: with local-only clients, a guessed name could miss
+ * one of them and send a private meeting to the cloud. A sure name, or one already on the
+ * local-only list, needs no check.
+ */
+export function clientNeedsCheck(p: MeetingPrefill, localOnly: string[]): boolean {
+  if (!p.client || p.clientSure || localOnly.length === 0) return false;
+  // The same comparison that decides whether a meeting is local-only when it starts.
+  const same = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const client = same(p.client);
+  return !localOnly.some((c) => same(c) === client);
 }
 
 export function summary(ev: CalendarEvent, me: Me, known: { domains: Record<string, string>; clients: string[] }): EventSummary {

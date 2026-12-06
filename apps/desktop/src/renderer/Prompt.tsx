@@ -54,11 +54,13 @@ export function PromptWindow() {
       {who && <p className="muted small prompt-who">{who}</p>}
       <div className="row">
         <button className="btn primary" disabled={busy} onClick={() => act("start")}>
-          Start Derek
+          {info.checkFirst ? "Check and start…" : "Start Derek"}
         </button>
-        <button className="btn" disabled={busy} onClick={() => act("details")}>
-          Change details…
-        </button>
+        {!info.checkFirst && (
+          <button className="btn" disabled={busy} onClick={() => act("details")}>
+            Change details…
+          </button>
+        )}
       </div>
     </main>
   );
