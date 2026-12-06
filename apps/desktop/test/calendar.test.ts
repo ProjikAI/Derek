@@ -181,6 +181,21 @@ describe("a change to this and all later occurrences", () => {
     expect(ev.map((e) => new Date(e.start).toISOString().slice(5, 16))).toEqual(["01-05T14:00", "01-10T14:00", "01-12T14:00", "01-19T14:00"]);
   });
 
+  it("follows a time zone the feed defines itself", () => {
+    // "Custom Eastern" follows US daylight saving, which changes on a different date from most computers' zones.
+    const ics = ["BEGIN:VCALENDAR",
+      "BEGIN:VTIMEZONE", "TZID:Custom Eastern",
+      "BEGIN:STANDARD", "DTSTART:19701101T020000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU", "TZOFFSETFROM:-0400", "TZOFFSETTO:-0500", "END:STANDARD",
+      "BEGIN:DAYLIGHT", "DTSTART:19700308T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "TZOFFSETFROM:-0500", "TZOFFSETTO:-0400", "END:DAYLIGHT",
+      "END:VTIMEZONE",
+      "BEGIN:VEVENT", "UID:c@example", "DTSTART;TZID=Custom Eastern:20260223T090000", "DURATION:PT30M", "RRULE:FREQ=WEEKLY", "SUMMARY:Sync", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:c@example", "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Custom Eastern:20260302T090000", "DTSTART;TZID=Custom Eastern:20260302T100000", "DURATION:PT30M", "SUMMARY:Sync", "END:VEVENT",
+      "END:VCALENDAR"].join("\r\n");
+    const ev = parseIcs(ics, { source: "s", from: Date.UTC(2026, 2, 1), to: Date.UTC(2026, 2, 20) }).events;
+    // 10:00 Eastern: 15:00 UTC before 8 March, 14:00 UTC after.
+    expect(ev.map((e) => new Date(e.start).toISOString().slice(5, 16))).toEqual(["03-02T15:00", "03-09T14:00", "03-16T14:00"]);
+  });
+
   it("keeps the new local time when the move crosses the clocks going back", () => {
     const cal = parseIcs(nyMove("20261030", "20261102"), { source: "s", from: Date.UTC(2026, 10, 1), to: Date.UTC(2026, 10, 20) });
     expect(cal.events.map((e) => `${local(e.start)} ${(e.end - e.start) / 60_000}`)).toEqual(["Mon 9:00 AM 30", "Mon 9:00 AM 30", "Mon 9:00 AM 30"]);

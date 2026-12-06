@@ -147,6 +147,11 @@ function seriesClock(ms: number, series: ICAL.Event): ICAL.Time {
   const zoneId = start.zone?.tzid;
   const utc = zoneId === "UTC" || zoneId === "Z" || start.zone === ICAL.Timezone.utcTimezone;
   const iana = utc ? undefined : ianaZone(tzidOf(series, "dtstart") ?? zoneId);
+  // A zone only the feed defines (as in toEpoch): read by the feed's own rules.
+  if (!utc && !iana && zoneId && zoneId !== "floating" && ICAL.TimezoneService.has(zoneId)) {
+    const t = ICAL.Time.fromJSDate(new Date(ms), true).convertToZone(ICAL.TimezoneService.get(zoneId)!);
+    return ICAL.Time.fromData({ year: t.year, month: t.month, day: t.day, hour: t.hour, minute: t.minute, second: t.second, isDate: false });
+  }
   const d = new Date(utc ? ms : iana ? ms + zoneOffset(iana, ms) : ms - new Date(ms).getTimezoneOffset() * 60_000);
   return ICAL.Time.fromData({
     year: d.getUTCFullYear(),
