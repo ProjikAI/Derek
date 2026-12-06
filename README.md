@@ -179,7 +179,7 @@ WHISPER_SERVER_BIN=... WHISPER_MODEL=... apps/desktop/test/e2e/run.sh
 - **Not code-signed or notarized.** macOS and Windows both warn on first launch.
 - **Tested mostly by machine.** The automated tests cover the engine, the panel, audio handling and a full meeting on Linux with a fake microphone and offline rules. The Mac and Windows builds are checked in CI only as far as building, and starting the bundled `whisper-server` (on Windows and Apple silicon; the Intel Mac build is not run). Reports from real calls on real hardware are very welcome.
 - **AI providers are tested against fakes.** The Claude and OpenAI-compatible paths run against fake servers in the tests, not live APIs.
-- **Not built yet:** starting from a calendar event, an in-person mode for one shared microphone in the app (the replay harness has `--in-person`), and a phone view.
+- **Not built yet:** an in-person mode for one shared microphone in the app (the replay harness has `--in-person`), and a phone view.
 
 ## Licence
 

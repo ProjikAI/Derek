@@ -61,3 +61,19 @@ After five minutes of silence, Derek ends the meeting and writes the brief. Chan
 ## The panel shows on my screen share
 
 It shouldn't. The panel is hidden from screen sharing and recording on both Mac and Windows 10 (version 2004) or later. Some older screen-sharing tools capture the whole display in a way that ignores this; share a single window instead.
+
+## My calendar doesn't show up {#calendar}
+
+Under **Calendar** in the main window, each calendar has a line saying what's wrong:
+
+- **"The calendar refused the link"**: the link was reset or stopped working. Copy a new one from your calendar and [add it again](calendar.html#add), then remove the old one.
+- **"That link opens a web page, not a calendar"**: you copied the page's address. Copy the **iCal**, **ICS** or **webcal** link instead.
+- **"Derek isn't allowed to read your calendars"** (Mac): open **System Settings → Privacy & Security → Calendars**, turn on **Derek** with full access, then click **Check now**.
+- **A new meeting is missing**: Derek checks every five minutes. Click **Check now**. Outlook's published calendars can take longer to update.
+
+## Derek doesn't pop up for a meeting {#popup}
+
+- He only pops up for meetings with someone else in them or a call link. He skips all-day, cancelled and declined meetings.
+- He doesn't pop up during a meeting you're already running, or again for a meeting you dismissed.
+- For calls, check **Pop up when I join a call** is ticked under **Calendar**. A message under it says if Derek can't notice calls on this computer.
+- See [Pop-ups](calendar.html#popups) for how it works.
