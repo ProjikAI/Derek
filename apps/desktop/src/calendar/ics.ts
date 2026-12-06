@@ -44,22 +44,36 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
   // Each changed occurrence is read at its own (new) time, and the original slot it replaces is
   // skipped. That way a meeting moved into the window from outside it, or out of it, is right.
   const replaced = new Map<string, Set<number>>();
+  // "This and following" changes (RANGE=THISANDFUTURE) also move every later occurrence.
+  const ranges = new Map<string, { from: number; shift: number; length: number; item: ICAL.Event }[]>();
   for (const ex of exceptions) {
     try {
       const at = toEpoch(ex.recurrenceId, tzidOf(ex, "recurrence-id"));
       if (!replaced.has(ex.uid)) replaced.set(ex.uid, new Set());
       replaced.get(ex.uid)!.add(at);
+      const range = ex.component.getFirstProperty("recurrence-id")?.getParameter("range");
+      if (typeof range === "string" && range.toUpperCase() === "THISANDFUTURE") {
+        const s = toEpoch(ex.startDate, tzidOf(ex, "dtstart"));
+        const e = ex.endDate ? toEpoch(ex.endDate, tzidOf(ex, "dtend") ?? tzidOf(ex, "dtstart")) : s;
+        const list = ranges.get(ex.uid) ?? [];
+        list.push({ from: at, shift: s - at, length: Math.max(0, e - s), item: ex });
+        list.sort((a, b) => a.from - b.from);
+        ranges.set(ex.uid, list);
+      }
     } catch {
       // No usable RECURRENCE-ID: it still shows at its own time below.
     }
   }
 
   const out: CalendarEvent[] = [];
+  const addAt = (uid: string, item: ICAL.Event, s: number, e: number, allDay: boolean) => {
+    if (e <= opts.from || s >= opts.to) return;
+    out.push(toEvent(item, opts.source, s, Math.max(e, s), allDay, uid));
+  };
   const add = (ev: ICAL.Event, item: ICAL.Event, start: ICAL.Time, end: ICAL.Time) => {
     const s = toEpoch(start, tzidOf(item, "dtstart"));
     const e = end ? toEpoch(end, tzidOf(item, "dtend") ?? tzidOf(item, "dtstart")) : s;
-    if (e <= opts.from || s >= opts.to) return;
-    out.push(toEvent(item, opts.source, s, Math.max(e, s), start.isDate, ev.uid));
+    addAt(ev.uid, item, s, e, start.isDate);
   };
 
   for (const ex of exceptions) {
@@ -76,13 +90,22 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         add(ev, ev, ev.startDate, ev.endDate);
         continue;
       }
+      const moves = ranges.get(ev.uid) ?? [];
+      const reach = Math.max(0, ...moves.map((m) => Math.abs(m.shift)));
       const it = ev.iterator();
       for (let n = 0, next = it.next(); next && n < MAX_OCCURRENCES; n++, next = it.next()) {
-        // Rough bounds first (a day's margin covers any time zone), exact times after.
+        // Rough bounds first (a day's margin covers any time zone, plus any series move), exact times after.
         const rough = next.toJSDate().getTime();
-        if (rough > opts.to + 86_400_000) break;
-        if (rough < opts.from - 2 * 86_400_000) continue;
-        if (replaced.get(ev.uid)?.has(toEpoch(next, tzidOf(ev, "dtstart")))) continue;
+        if (rough > opts.to + 86_400_000 + reach) break;
+        if (rough < opts.from - 2 * 86_400_000 - reach) continue;
+        const slot = toEpoch(next, tzidOf(ev, "dtstart"));
+        if (replaced.get(ev.uid)?.has(slot)) continue;
+        // The latest "this and following" change before this slot moves it.
+        const move = moves.filter((m) => m.from < slot).pop();
+        if (move) {
+          addAt(ev.uid, move.item, slot + move.shift, slot + move.shift + move.length, next.isDate);
+          continue;
+        }
         const end = next.clone();
         end.addDuration(ev.duration);
         add(ev, ev, next, end);
@@ -294,7 +317,7 @@ const WINDOWS_ZONES: Record<string, string> = {
 // ---------------------------------------------------------------- invite text and join links
 
 const JOIN_PATTERNS: [CallApp, RegExp][] = [
-  ["zoom", /https:\/\/[\w.-]*zoom\.(?:us|com)\/(?:j|my|w|s)\/[^\s<>"')\]]+/i],
+  ["zoom", /https:\/\/[\w.-]*zoom(?:gov)?\.(?:us|com)\/(?:j|my|w|s)\/[^\s<>"')\]]+/i],
   ["teams", /https:\/\/teams\.(?:microsoft|live)\.com\/(?:l\/meetup-join|meet)\/[^\s<>"')\]]+/i],
   ["meet", /https:\/\/meet\.google\.com\/[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}/i],
   ["webex", /https:\/\/[\w.-]+\.webex\.com\/[^\s<>"')\]]+/i],
@@ -347,7 +370,7 @@ export function agendaText(description: string | undefined): string | undefined 
   const text0 = description.replace(/-::~[:~]+-[\s\S]*?-::~[:~]+-/g, "");
   const boiler = [
     // Call and help links; other links (a document, a ticket) are part of the agenda.
-    /https?:\/\/(?:[\w-]+\.)*(?:zoom\.(?:us|com)|teams\.(?:microsoft|live)\.com|meet\.google\.com|webex\.com|support\.google\.com|aka\.ms|go\.microsoft\.com|g\.co|calendar\.google\.com)\b/i,
+    /https?:\/\/(?:[\w-]+\.)*(?:zoom(?:gov)?\.(?:us|com)|teams\.(?:microsoft|live)\.com|meet\.google\.com|webex\.com|support\.google\.com|aka\.ms|go\.microsoft\.com|g\.co|calendar\.google\.com)\b/i,
     /\b(meeting|conference|webinar)\s*(id|number)\b/i,
     /\b(passcode|password|pin)\b\s*[:#]/i,
     /\bdial[- ]?in\b|\bdial by your location\b|\bfind your local number\b|\bjoin by phone\b|\bjoin by video system\b|\bjoin with google meet\b/i,
@@ -356,6 +379,8 @@ export function agendaText(description: string | undefined): string | undefined 
     /\bone tap mobile\b|\bphone conference id\b|\bsip:|\bh\.323\b|@zoomcrc\.com|\.webex\.com/i,
     /\bplease do not edit this section\b|\bdownload teams\b|\bjoin on the web\b/i,
     /\binvitation from google calendar\b|\byou are receiving this\b|\bforwarding this invitation\b|\binvitations? from google\b|\blearn more about meet\b|\bmore phone numbers\b|\bmore options\b/i,
+    // Any other link carrying a passcode.
+    /https?:\/\/\S*[?&](?:pwd|passcode|password|pin|tk)=/i,
     /^[+\d][\d\s,#*()+-]{7,}$/,
     /^[-_=─—.*:~\s]{6,}$/,
   ];

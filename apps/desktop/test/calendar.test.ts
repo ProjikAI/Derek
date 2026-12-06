@@ -101,6 +101,18 @@ describe("reading an Outlook feed", () => {
   });
 });
 
+describe("a change to this and all later occurrences", () => {
+  it("moves every later occurrence, keeping one-off changes", () => {
+    const cal = parseIcs(fixture("series-move.ics"), { source: "s", from: Date.UTC(2026, 11, 5), to: Date.UTC(2026, 11, 8, 12) });
+    expect(cal.events.map((e) => `${new Date(e.start).toISOString()} ${(e.end - e.start) / 60_000} ${e.title}`)).toEqual([
+      "2026-12-05T00:00:00.000Z 60 Daily check-in (new time)",
+      "2026-12-06T00:00:00.000Z 60 Daily check-in (new time)",
+      "2026-12-07T02:00:00.000Z 30 Daily check-in (one-off)",
+      "2026-12-08T00:00:00.000Z 60 Daily check-in (new time)",
+    ]);
+  });
+});
+
 describe("times and text", () => {
   it("maps zone names", () => {
     expect(ianaZone("Australia/Sydney")).toBe("Australia/Sydney");
@@ -126,6 +138,12 @@ describe("times and text", () => {
   it("keeps agenda items that link to documents, and drops call links", () => {
     const text = "Review the migration plan at https://example.com/migration\nConfirm the timeline\nJoin Zoom Meeting\nhttps://acme.zoom.us/j/123";
     expect(agendaText(text)).toBe("Review the migration plan at https://example.com/migration\nConfirm the timeline");
+  });
+
+  it("drops Zoom for Government links and any other link with a passcode", () => {
+    expect(findJoinUrl(["https://agency.zoomgov.com/j/1612345678?pwd=abc"])?.app).toBe("zoom");
+    const text = "Discuss budget\nhttps://agency.zoomgov.com/j/1612345678?pwd=abc\nhttps://video.example.net/room/9?passcode=xyz";
+    expect(agendaText(text)).toBe("Discuss budget");
   });
 
   it("turns HTML invites into text", () => {
@@ -182,6 +200,17 @@ describe("matching", () => {
     const a = ev({ title: "Daily stand-up", id: "a", uid: "a", start: T, joinUrl: "https://meet.google.com/aaa-bbbb-ccc" });
     const b = ev({ title: "Daily stand-up", id: "b", uid: "b", start: T, joinUrl: "https://acme.zoom.us/j/1" });
     expect(dedupe([a, b]).map((e) => e.id)).toEqual(["a", "b"]);
+  });
+
+  it("treats the same calendar id from two calendars as one meeting, even with different link forms", () => {
+    const a = ev({ title: "Acme call", id: "g", uid: "u1", source: "g", start: T, joinUrl: "https://acme.zoom.us/j/1?pwd=a" });
+    const b = ev({ title: "Acme call", id: "m", uid: "u1", source: "mac", start: T, joinUrl: "https://acme.zoom.us/j/1?pwd=a&omn=2" });
+    expect(dedupe([a, b]).length).toBe(1);
+  });
+
+  it("prefers an exact client name over a shorter one", () => {
+    const e = ev({ attendees: [{ email: "x@accenture.com" }] });
+    expect(guessClient(e, me, { domains: {}, clients: ["Accent", "Accenture"] })).toBe("Accenture");
   });
 
   it("uses a client name you already have when it's a shorter form of the domain", () => {

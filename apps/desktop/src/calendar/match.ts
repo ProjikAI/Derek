@@ -103,6 +103,8 @@ export function dedupe(events: CalendarEvent[]): CalendarEvent[] {
 }
 
 function sameMeeting(a: CalendarEvent, b: CalendarEvent): boolean {
+  // The same calendar id from two sources is the same meeting, even if the links differ a little.
+  if (a.uid && a.uid === b.uid) return true;
   if (a.source === b.source && a.uid !== b.uid) return false;
   if (a.joinUrl && b.joinUrl && a.joinUrl !== b.joinUrl) return false;
   const oa = a.organizer?.email;
@@ -185,10 +187,13 @@ export function guessClient(ev: CalendarEvent, me: Me, known: { domains: Record<
   for (const d of domains) {
     const label = squash(orgLabel(d));
     // "Acme Corp" for acme-corp.com, or "Acme" for acme-corp.com when that's the name you use.
-    const match = known.clients.find((c) => {
-      const k = squash(c);
-      return k === label || (label.length >= 4 && k.startsWith(label)) || (k.length >= 4 && label.startsWith(k));
-    });
+    // An exact match anywhere beats a shorter or longer form.
+    const match =
+      known.clients.find((c) => squash(c) === label) ??
+      known.clients.find((c) => {
+        const k = squash(c);
+        return (label.length >= 4 && k.startsWith(label)) || (k.length >= 4 && label.startsWith(k));
+      });
     if (match) return match;
   }
   return domains[0] ? titleCase(orgLabel(domains[0])) : undefined;
