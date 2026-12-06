@@ -140,6 +140,21 @@ describe("a change to this and all later occurrences", () => {
     expect(cal.events.map((e) => `${local(e.start)} ${(e.end - e.start) / 60_000}`)).toEqual(["Mon 9:00 AM 30", "Mon 9:00 AM 30", "Mon 9:00 AM 30", "Mon 9:00 AM 30"]);
   });
 
+  it("keeps the real time when a series moves between UTC and local time", () => {
+    const feed = (dtstart: string, recur: string, moved: string) =>
+      ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:z@example", `DTSTART:${dtstart}`, "DURATION:PT30M", "RRULE:FREQ=WEEKLY", "SUMMARY:Sync", "END:VEVENT",
+        "BEGIN:VEVENT", "UID:z@example", `RECURRENCE-ID;RANGE=THISANDFUTURE:${recur}`, `DTSTART:${moved}`, "DURATION:PT30M", "SUMMARY:Sync", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const opts = { source: "s", from: Date.UTC(2026, 0, 12), to: Date.UTC(2026, 0, 31) };
+    // UTC to floating: each later meeting is at 10:00 on this computer's clock, like the moved one.
+    const toLocal = parseIcs(feed("20260105T090000Z", "20260112T090000Z", "20260112T100000"), opts).events;
+    expect(toLocal.map((e) => new Date(e.start).getHours())).toEqual(toLocal.map(() => 10));
+    expect(toLocal.length).toBeGreaterThan(1);
+    // Floating to UTC: each later meeting is at 10:00 UTC.
+    const toUtc = parseIcs(feed("20260105T090000", "20260112T090000", "20260112T100000Z"), opts).events;
+    expect(toUtc.map((e) => new Date(e.start).getUTCHours())).toEqual(toUtc.map(() => 10));
+    expect(toUtc.length).toBeGreaterThan(1);
+  });
+
   it("keeps the new local time when the move crosses the clocks going back", () => {
     const cal = parseIcs(nyMove("20261030", "20261102"), { source: "s", from: Date.UTC(2026, 10, 1), to: Date.UTC(2026, 10, 20) });
     expect(cal.events.map((e) => `${local(e.start)} ${(e.end - e.start) / 60_000}`)).toEqual(["Mon 9:00 AM 30", "Mon 9:00 AM 30", "Mon 9:00 AM 30"]);

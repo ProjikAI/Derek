@@ -58,7 +58,7 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         const s = toEpoch(ex.startDate, tzidOf(ex, "dtstart"));
         const e = ex.endDate ? toEpoch(ex.endDate, tzidOf(ex, "dtend") ?? tzidOf(ex, "dtstart")) : s;
         const list = ranges.get(ex.uid) ?? [];
-        const sameZone = tzidOf(ex, "dtstart") === tzidOf(ex, "recurrence-id") && ex.startDate.isDate === ex.recurrenceId.isDate;
+        const sameZone = zoneKey(ex.startDate, tzidOf(ex, "dtstart")) === zoneKey(ex.recurrenceId, tzidOf(ex, "recurrence-id"));
         const clock = sameZone ? wallSeconds(ex.startDate) - wallSeconds(ex.recurrenceId) : undefined;
         list.push({ from: at, shift: s - at, clock, length: Math.max(0, e - s), item: ex });
         list.sort((a, b) => a.from - b.from);
@@ -128,6 +128,14 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
   out.sort((a, b) => a.start - b.start);
   const name = cal.getFirstPropertyValue("x-wr-calname");
   return { name: typeof name === "string" ? name : undefined, events: out };
+}
+
+/** Which clock a time is read by: a named zone, UTC, floating local time, or a whole day. */
+function zoneKey(t: ICAL.Time, tzid?: string): string {
+  if (t.isDate) return "date";
+  const zoneId = t.zone?.tzid;
+  if (zoneId === "UTC" || zoneId === "Z" || t.zone === ICAL.Timezone.utcTimezone) return "utc";
+  return tzid ? `tz:${tzid}` : zoneId && zoneId !== "floating" ? `tz:${zoneId}` : "floating";
 }
 
 /** A time's clock reading in seconds, ignoring its time zone. */
