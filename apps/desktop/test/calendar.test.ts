@@ -111,6 +111,39 @@ describe("a change to this and all later occurrences", () => {
       "2026-12-08T00:00:00.000Z 60 Daily check-in (new time)",
     ]);
   });
+
+  // A weekly Friday 9 a.m. New York meeting, moved to Mondays at 9 a.m. from the weekend the
+  // clocks change. Every later Monday is still at 9 a.m. local time.
+  const nyMove = (recur: string, moved: string) =>
+    [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:ny@example",
+      "DTSTART;TZID=America/New_York:20260102T090000",
+      "DTEND;TZID=America/New_York:20260102T093000",
+      "RRULE:FREQ=WEEKLY;BYDAY=FR",
+      "SUMMARY:Friday sync",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "UID:ny@example",
+      `RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:${recur}T090000`,
+      `DTSTART;TZID=America/New_York:${moved}T090000`,
+      `DTEND;TZID=America/New_York:${moved}T093000`,
+      "SUMMARY:Monday sync",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+  const local = (ms: number) => new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
+
+  it("keeps the new local time when the move crosses the clocks going forward", () => {
+    const cal = parseIcs(nyMove("20260306", "20260309"), { source: "s", from: Date.UTC(2026, 2, 8), to: Date.UTC(2026, 2, 31) });
+    expect(cal.events.map((e) => `${local(e.start)} ${(e.end - e.start) / 60_000}`)).toEqual(["Mon 9:00 AM 30", "Mon 9:00 AM 30", "Mon 9:00 AM 30", "Mon 9:00 AM 30"]);
+  });
+
+  it("keeps the new local time when the move crosses the clocks going back", () => {
+    const cal = parseIcs(nyMove("20261030", "20261102"), { source: "s", from: Date.UTC(2026, 10, 1), to: Date.UTC(2026, 10, 20) });
+    expect(cal.events.map((e) => `${local(e.start)} ${(e.end - e.start) / 60_000}`)).toEqual(["Mon 9:00 AM 30", "Mon 9:00 AM 30", "Mon 9:00 AM 30"]);
+  });
 });
 
 describe("times and text", () => {
@@ -144,6 +177,11 @@ describe("times and text", () => {
     expect(findJoinUrl(["https://agency.zoomgov.com/j/1612345678?pwd=abc"])?.app).toBe("zoom");
     const text = "Discuss budget\nhttps://agency.zoomgov.com/j/1612345678?pwd=abc\nhttps://video.example.net/room/9?passcode=xyz";
     expect(agendaText(text)).toBe("Discuss budget");
+  });
+
+  it("keeps the agenda on a line with a passcode link", () => {
+    const text = "Read the contract at https://docs.example.net/contract before joining https://video.example.net/room/9?passcode=xyz";
+    expect(agendaText(text)).toBe("Read the contract at https://docs.example.net/contract before joining");
   });
 
   it("turns HTML invites into text", () => {

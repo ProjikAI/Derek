@@ -45,7 +45,9 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
   // skipped. That way a meeting moved into the window from outside it, or out of it, is right.
   const replaced = new Map<string, Set<number>>();
   // "This and following" changes (RANGE=THISANDFUTURE) also move every later occurrence.
-  const ranges = new Map<string, { from: number; shift: number; length: number; item: ICAL.Event }[]>();
+  // The move is kept in clock time when the change is in the same time zone, so a series moved
+  // across a daylight-saving change still lands at the new local time every week.
+  const ranges = new Map<string, { from: number; shift: number; clock?: number; length: number; item: ICAL.Event }[]>();
   for (const ex of exceptions) {
     try {
       const at = toEpoch(ex.recurrenceId, tzidOf(ex, "recurrence-id"));
@@ -56,7 +58,9 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         const s = toEpoch(ex.startDate, tzidOf(ex, "dtstart"));
         const e = ex.endDate ? toEpoch(ex.endDate, tzidOf(ex, "dtend") ?? tzidOf(ex, "dtstart")) : s;
         const list = ranges.get(ex.uid) ?? [];
-        list.push({ from: at, shift: s - at, length: Math.max(0, e - s), item: ex });
+        const sameZone = tzidOf(ex, "dtstart") === tzidOf(ex, "recurrence-id") && ex.startDate.isDate === ex.recurrenceId.isDate;
+        const clock = sameZone ? wallSeconds(ex.startDate) - wallSeconds(ex.recurrenceId) : undefined;
+        list.push({ from: at, shift: s - at, clock, length: Math.max(0, e - s), item: ex });
         list.sort((a, b) => a.from - b.from);
         ranges.set(ex.uid, list);
       }
@@ -103,7 +107,13 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         // The latest "this and following" change before this slot moves it.
         const move = moves.filter((m) => m.from < slot).pop();
         if (move) {
-          addAt(ev.uid, move.item, slot + move.shift, slot + move.shift + move.length, next.isDate);
+          let s = slot + move.shift;
+          if (move.clock !== undefined) {
+            const t = next.clone();
+            t.adjust(0, 0, 0, move.clock);
+            s = toEpoch(t, tzidOf(move.item, "dtstart"));
+          }
+          addAt(ev.uid, move.item, s, s + move.length, next.isDate);
           continue;
         }
         const end = next.clone();
@@ -118,6 +128,11 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
   out.sort((a, b) => a.start - b.start);
   const name = cal.getFirstPropertyValue("x-wr-calname");
   return { name: typeof name === "string" ? name : undefined, events: out };
+}
+
+/** A time's clock reading in seconds, ignoring its time zone. */
+function wallSeconds(t: ICAL.Time): number {
+  return Date.UTC(t.year, t.month - 1, t.day, t.isDate ? 0 : t.hour, t.isDate ? 0 : t.minute, t.isDate ? 0 : t.second) / 1000;
 }
 
 function tzidOf(ev: ICAL.Event, prop: string): string | undefined {
@@ -379,12 +394,14 @@ export function agendaText(description: string | undefined): string | undefined 
     /\bone tap mobile\b|\bphone conference id\b|\bsip:|\bh\.323\b|@zoomcrc\.com|\.webex\.com/i,
     /\bplease do not edit this section\b|\bdownload teams\b|\bjoin on the web\b/i,
     /\binvitation from google calendar\b|\byou are receiving this\b|\bforwarding this invitation\b|\binvitations? from google\b|\blearn more about meet\b|\bmore phone numbers\b|\bmore options\b/i,
-    // Any other link carrying a passcode.
-    /https?:\/\/\S*[?&](?:pwd|passcode|password|pin|tk)=/i,
     /^[+\d][\d\s,#*()+-]{7,}$/,
     /^[-_=─—.*:~\s]{6,}$/,
   ];
-  const lines = text0.split("\n").filter((l) => !boiler.some((re) => re.test(l.trim())));
+  // Any other link carrying a passcode comes out, keeping the rest of its line.
+  const lines = text0
+    .split("\n")
+    .map((l) => l.replace(/https?:\/\/\S*[?&](?:pwd|passcode|password|pin|tk)=\S*/gi, "").replace(/[ \t]{2,}/g, " "))
+    .filter((l) => !boiler.some((re) => re.test(l.trim())));
   const text = lines
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
