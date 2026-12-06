@@ -11,6 +11,7 @@ This Derek is a free, open-source app for Mac and Windows. He listens to your cl
 - Works with any call app (Zoom, Teams, Meet, a phone on speaker). Derek doesn't join the call; he listens on your computer.
 - Speech is transcribed on your computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Audio is never saved or sent anywhere.
 - You bring the AI: Claude, OpenAI, Gemini, OpenRouter and most other providers, or a local model with Ollama or LM Studio.
+- Reads your Google, Outlook or Apple calendar to fill in each meeting, and pops up when you join a call.
 - There is no account and no telemetry.
 
 ## Download
@@ -51,6 +52,7 @@ In the app, download a speech model, add an AI provider under **AI models**, and
 Things to know when running from source:
 
 - **Mac permissions go to your terminal.** macOS asks for Microphone and for Screen & System Audio Recording on behalf of the app that launched Derek (Terminal, iTerm, VS Code), so allow them for that app. A packaged build asks as "Derek".
+- **Calendar on a Mac.** Reading the Calendar app and noticing calls need a small helper: run `npm run build:helper:mac -w just-the-ba` once (needs Xcode's command line tools). Calendar links work without it.
 - **No API key?** Derek still runs on built-in rules, with plainer questions. Or use a local model with [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai).
 - **Linux** is fine for development and tests, but Derek isn't released for it or tested on real calls there, and he refuses to store meetings without a system keychain.
 - **No app needed for engine work.** `npm run demo` plays a sample meeting through the engine in a browser, and the [replay harness](#replay-harness) runs transcripts from the command line.

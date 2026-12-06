@@ -9,6 +9,8 @@ on:
     branches: ["**"]
     paths:
       - apps/desktop/scripts/build-whisper-mac.sh
+      - apps/desktop/scripts/build-helper-mac.sh
+      - apps/desktop/native/**
       - apps/desktop/package.json
       - .github/workflows/mac.yml
 
@@ -28,6 +30,8 @@ jobs:
       - run: npm ci
       - name: Build speech to text (whisper-server) for both kinds of Mac
         run: apps/desktop/scripts/build-whisper-mac.sh arm64 x64
+      - name: Build the helper (Calendar and call detection)
+        run: apps/desktop/scripts/build-helper-mac.sh
       - name: Build the Mac apps
         run: |
           npm run build -w @just-the-ba/engine
@@ -46,6 +50,15 @@ jobs:
           test "$(lipo -archs "$intel")" = x86_64
           codesign --verify --deep --strict mac-arm64/Derek.app
           codesign --verify --deep --strict mac/Derek.app
+          for app in mac-arm64/Derek.app mac/Derek.app; do
+            h="$app/Contents/Resources/helper/derek-helper"
+            test -x "$h"
+            /usr/libexec/PlistBuddy -c "Print :NSCalendarsFullAccessUsageDescription" "$app/Contents/Info.plist"
+            # Without arguments it prints its usage and exits 2: proof it runs on this Mac.
+            set +e; "$h" >/dev/null 2>&1; code=$?; set -e
+            test "$code" = 2
+          done
+          echo "derek-helper runs"
           curl -fsSL -o tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
           "$arm" -m tiny.bin --host 127.0.0.1 --port 8399 &
           pid=$!

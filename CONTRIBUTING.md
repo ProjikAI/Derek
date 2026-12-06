@@ -44,6 +44,8 @@ npm run site        # only if you changed site/ ; it fails on broken docs links
 | AI provider presets | `packages/engine/src/providers.ts` |
 | The panel and brief view | `packages/panel/src` |
 | Audio capture, Whisper, settings, windows | `apps/desktop/src/main` |
+| Reading calendars, naming the client, noticing calls | `apps/desktop/src/calendar`, `apps/desktop/src/main/calendar.ts` |
+| The Mac helper (Calendar app, which apps use the microphone) | `apps/desktop/native/mac`, built by `npm run build:helper:mac -w just-the-ba` |
 | The main window (setup, new meeting, templates) | `apps/desktop/src/renderer` |
 | The website and docs | `site/`, built by `scripts/build-site.mjs` |
 

@@ -1,0 +1,187 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { agendaText, findJoinUrl, ianaZone, parseIcs, plainText, wallTimeToEpoch } from "../src/calendar/ics.js";
+import {
+  dedupe,
+  dueReminders,
+  guessClient,
+  guessMyEmails,
+  inviteDoc,
+  isMeeting,
+  makeMe,
+  meetingForCall,
+  orgLabel,
+  upcoming,
+} from "../src/calendar/match.js";
+import type { CalendarEvent } from "../src/calendar/types.js";
+
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/calendar/${name}`, import.meta.url), "utf8");
+const from = Date.UTC(2026, 11, 6); // 6 Dec 2026
+const to = Date.UTC(2026, 11, 16);
+const me = makeMe(["sam@example-consulting.com"]);
+const known = { domains: {} as Record<string, string>, clients: [] as string[] };
+
+function only(events: CalendarEvent[], title: string): CalendarEvent {
+  const found = events.filter((e) => e.title === title);
+  if (found.length !== 1) throw new Error(`expected one "${title}", found ${found.length}`);
+  return found[0]!;
+}
+
+describe("reading a Google calendar feed", () => {
+  const cal = parseIcs(fixture("google.ics"), { source: "g", from, to });
+
+  it("reads the calendar name, which Google sets to the owner's address", () => {
+    expect(cal.name).toBe("sam@example-consulting.com");
+    expect(guessMyEmails([cal.name], cal.events)).toEqual(["sam@example-consulting.com"]);
+  });
+
+  it("reads times in the meeting's time zone", () => {
+    const acme = only(cal.events, "Acme discovery call");
+    // 10:00 in Sydney in December (daylight time, +11) is 23:00 UTC the day before.
+    expect(new Date(acme.start).toISOString()).toBe("2026-12-07T23:00:00.000Z");
+    expect(acme.end - acme.start).toBe(3_600_000);
+  });
+
+  it("finds the Meet link, the people, and the agenda", () => {
+    const acme = only(cal.events, "Acme discovery call");
+    expect(acme.app).toBe("meet");
+    expect(acme.joinUrl).toBe("https://meet.google.com/abc-defg-hij");
+    expect(acme.attendees.map((a) => a.email)).toContain("jane.smith@acme-corp.com.au");
+    const doc = inviteDoc(acme, me);
+    expect(doc.text).toContain("Acme discovery call");
+    expect(doc.text).toContain("Jane Smith (acme-corp.com.au)");
+    expect(doc.text).toContain("Pain points with the warehouse system");
+    expect(doc.text).not.toMatch(/meet\.google|Learn more|Please do not edit/);
+  });
+
+  it("expands repeating meetings, skipping removed ones and moving changed ones", () => {
+    const standups = cal.events.filter((e) => e.uid === "standup@google.com");
+    const days = standups.map((e) => new Date(e.start).toISOString());
+    // Mon 7 Dec moved to 9:30; Wed 9 Dec removed; Mon 14 and Wed 16 Dec as normal (all +11).
+    expect(days).toEqual(["2026-12-06T22:30:00.000Z", "2026-12-13T22:00:00.000Z", "2026-12-15T22:00:00.000Z"]);
+    expect(standups[0]?.title).toBe("Team stand-up (moved)");
+  });
+
+  it("treats all-day events and declined meetings as not meetings", () => {
+    const holiday = only(cal.events, "Office closed");
+    expect(holiday.allDay).toBe(true);
+    expect(isMeeting(holiday, me)).toBe(false);
+    const globex = only(cal.events, "Globex catch-up");
+    expect(globex.app).toBe("zoom");
+    expect(isMeeting(globex, me)).toBe(false);
+  });
+});
+
+describe("reading an Outlook feed", () => {
+  const cal = parseIcs(fixture("outlook.ics"), { source: "o", from, to });
+
+  it("understands Windows time zone names", () => {
+    const tender = only(cal.events, "Initech tender walkthrough");
+    expect(new Date(tender.start).toISOString()).toBe("2026-12-08T03:00:00.000Z");
+  });
+
+  it("finds the Teams link and drops the Teams boilerplate", () => {
+    const tender = only(cal.events, "Initech tender walkthrough");
+    expect(tender.app).toBe("teams");
+    expect(tender.joinUrl).toMatch(/^https:\/\/teams\.microsoft\.com\/l\/meetup-join\//);
+    const agenda = agendaText(tender.description);
+    expect(agenda).toBe("Hi all, looking forward to walking through the tender.");
+  });
+
+  it("expands monthly rules such as the second Tuesday", () => {
+    const reviews = cal.events.filter((e) => e.title === "Monthly review");
+    expect(reviews.map((e) => new Date(e.start).toISOString())).toEqual(["2026-12-08T05:00:00.000Z"]);
+  });
+
+  it("names the client from the other side's email domain", () => {
+    const tender = only(cal.events, "Initech tender walkthrough");
+    expect(guessClient(tender, me, known)).toBe("Initech");
+    expect(guessClient(tender, me, { domains: { "initech.example": "Initech Pty Ltd" }, clients: [] })).toBe("Initech Pty Ltd");
+  });
+});
+
+describe("times and text", () => {
+  it("maps zone names", () => {
+    expect(ianaZone("Australia/Sydney")).toBe("Australia/Sydney");
+    expect(ianaZone("AUS Eastern Standard Time")).toBe("Australia/Sydney");
+    expect(ianaZone("/mozilla.org/20050126_1/Europe/London")).toBe("Europe/London");
+    expect(ianaZone("Not a zone")).toBeUndefined();
+  });
+
+  it("converts wall time across a daylight saving change", () => {
+    const t = (month: number, day: number) => ({ year: 2026, month, day, hour: 9, minute: 0, second: 0 });
+    expect(new Date(wallTimeToEpoch(t(7, 1), "Australia/Sydney")).toISOString()).toBe("2026-06-30T23:00:00.000Z");
+    expect(new Date(wallTimeToEpoch(t(12, 1), "Australia/Sydney")).toISOString()).toBe("2026-11-30T22:00:00.000Z");
+    expect(new Date(wallTimeToEpoch(t(3, 10), "America/New_York")).toISOString()).toBe("2026-03-10T13:00:00.000Z");
+  });
+
+  it("finds call links of each kind", () => {
+    expect(findJoinUrl(["Join: https://acme.zoom.us/j/123456?pwd=x."])).toEqual({ url: "https://acme.zoom.us/j/123456?pwd=x", app: "zoom" });
+    expect(findJoinUrl([undefined, "https://teams.live.com/meet/9876"])?.app).toBe("teams");
+    expect(findJoinUrl(["https://acme.webex.com/acme/j.php?MTID=m1"])?.app).toBe("webex");
+    expect(findJoinUrl(["Room 4, level 2"])).toBeUndefined();
+  });
+
+  it("turns HTML invites into text", () => {
+    expect(plainText("<p>Agenda</p><ul><li>One &amp; two</li></ul>")).toBe("Agenda\n- One & two");
+  });
+});
+
+describe("matching", () => {
+  const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
+    id: over.title ?? "x",
+    uid: over.title ?? "x",
+    source: "t",
+    title: "Meeting",
+    start: 0,
+    end: 3_600_000,
+    allDay: false,
+    attendees: [{ email: "a@client.example" }],
+    cancelled: false,
+    ...over,
+  });
+  const T = Date.UTC(2026, 11, 8, 0, 0);
+  const min = 60_000;
+
+  it("lists upcoming meetings, skipping ones that have finished", () => {
+    const events = [ev({ title: "Done", start: T - 90 * min, end: T - 30 * min }), ev({ title: "Now", start: T - 10 * min, end: T + 20 * min }), ev({ title: "Later", start: T + 60 * min, end: T + 90 * min })];
+    expect(upcoming(events, T, me).map((e) => e.title)).toEqual(["Now", "Later"]);
+  });
+
+  it("matches a call to the meeting about to start, preferring one with a call link", () => {
+    const events = [
+      ev({ title: "Lunch with Jo", start: T + 5 * min, end: T + 60 * min }),
+      ev({ title: "Acme call", start: T + 10 * min, end: T + 40 * min, joinUrl: "https://meet.google.com/aaa-bbbb-ccc", app: "meet" }),
+      ev({ title: "Tomorrow", start: T + 24 * 60 * min, end: T + 25 * 60 * min }),
+    ];
+    expect(meetingForCall(events, T, me)?.title).toBe("Acme call");
+    expect(meetingForCall(events, T - 60 * min, me)).toBeUndefined();
+  });
+
+  it("reminds once, from the set number of minutes before", () => {
+    const events = [ev({ title: "Soon", start: T + 2 * min, end: T + 30 * min })];
+    expect(dueReminders(events, T, me, 1, new Set())).toEqual([]);
+    expect(dueReminders(events, T + 61_000, me, 1, new Set()).map((e) => e.title)).toEqual(["Soon"]);
+    expect(dueReminders(events, T + 61_000, me, 1, new Set(["Soon"]))).toEqual([]);
+    expect(dueReminders(events, T + 61_000, me, 0, new Set())).toEqual([]);
+  });
+
+  it("keeps one copy of a meeting that's in two calendars", () => {
+    const a = ev({ title: "Acme call", id: "g1", start: T });
+    const b = ev({ title: "Acme call", id: "mac1", start: T, joinUrl: "https://meet.google.com/aaa-bbbb-ccc" });
+    expect(dedupe([a, b]).map((e) => e.id)).toEqual(["mac1"]);
+  });
+
+  it("guesses the client from domains, and matches clients met before", () => {
+    const people = (...emails: string[]) => ev({ attendees: emails.map((email) => ({ email })) });
+    expect(guessClient(people("x@acme-corp.com.au"), me, known)).toBe("Acme Corp");
+    expect(guessClient(people("x@acme-corp.com.au"), me, { domains: {}, clients: ["ACME Corp"] })).toBe("ACME Corp");
+    expect(guessClient(people("x@gmail.com", "priya@example-consulting.com"), me, known)).toBeUndefined();
+    expect(orgLabel("mail.globex.co.uk")).toBe("globex");
+  });
+
+  it("guesses your address when the calendar name doesn't say", () => {
+    const events = [1, 2, 3, 4].map((i) => ev({ title: `m${i}`, attendees: [{ email: "me@mine.example" }, { email: `p${i}@other.example` }] }));
+    expect(guessMyEmails(["Calendar"], events)).toEqual(["me@mine.example"]);
+  });
+});
