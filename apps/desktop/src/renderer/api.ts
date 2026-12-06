@@ -143,7 +143,8 @@ export interface JtbaApi {
   saveTemplate(t: Template): Promise<TemplateEntry>;
   deleteTemplate(id: string): Promise<void>;
   getSettings(): Promise<Settings>;
-  setSettings(patch: Partial<Settings>): Promise<Settings>;
+  /** `calendar` may be partial: only the preferences that changed. */
+  setSettings(patch: Partial<Omit<Settings, "calendar">> & { calendar?: Partial<CalendarSettings> }): Promise<Settings>;
   addProvider(kind: string): Promise<ProviderStatus>;
   updateProvider(id: string, patch: { name?: string; baseUrl?: string }): Promise<void>;
   removeProvider(id: string): Promise<void>;
@@ -181,6 +182,7 @@ export interface JtbaApi {
   refreshCalendar(): Promise<CalendarStatus>;
   setMacCalendar(on: boolean): Promise<CalendarStatus>;
   calendarPrefill(id: string): Promise<MeetingPrefill | undefined>;
+  forgetClientDomain(domain: string): Promise<Settings>;
   onPrefill(cb: (p: MeetingPrefill | null) => void): () => void;
 
   prompt(): Promise<PromptInfo | undefined>;

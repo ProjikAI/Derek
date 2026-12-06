@@ -423,7 +423,7 @@ export function Control() {
             {cal?.sources.length ? `${cal.sources.length} ${cal.sources.length === 1 ? "calendar" : "calendars"}` : "Not set up"}
           </span>
         </summary>
-        <CalendarSettings cal={cal} setCal={setCal} settings={settings} save={save} run={run} busy={busy} />
+        <CalendarSettings cal={cal} setCal={setCal} settings={settings} setSettings={setSettings} run={run} busy={busy} />
       </details>
 
       <details className="card" id="ai-models" open={aiOpen} onToggle={(e) => setAiOpen((e.target as HTMLDetailsElement).open)}>

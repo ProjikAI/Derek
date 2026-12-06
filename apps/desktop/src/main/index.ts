@@ -60,6 +60,7 @@ import {
   calendarStatus,
   closePrompt,
   currentPrompt,
+  forgetClientDomain,
   initCalendar,
   learnClient,
   prefillFor,
@@ -461,7 +462,7 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
   } catch (err) {
     log("could not remember the client's email domain", err);
   }
-  const localOnly = !!client && settings.localOnlyClients.some((c) => c.toLowerCase() === client.toLowerCase());
+  const localOnly = !!client && settings.localOnlyClients.some((c) => sameClient(c, client));
   const session = newSession({
     title: opts.title?.trim() || `Meeting ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
     templateId: opts.templateId || settings.defaultTemplate,
@@ -560,6 +561,12 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
   });
   pushStatus();
   return { id: session.id };
+}
+
+/** Client names match ignoring case, spaces and punctuation: "ACME Corp." is "Acme Corp". */
+function sameClient(a: string, b: string): boolean {
+  const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return squash(a) === squash(b);
 }
 
 function onTranscript(e: TranscriptEvent): void {
@@ -737,6 +744,12 @@ function registerIpc(): void {
   ipcMain.handle("jtba:get-settings", () => loadSettings());
   ipcMain.handle("jtba:set-settings", (_e, patch: Partial<Settings>) => {
     const before = loadSettings().calendar;
+    if (patch.calendar) {
+      // The window sends only the preferences it changed. Which calendars are read, and the
+      // learned clients, change only through their own calls, so a stale window can't undo them.
+      const { feeds: _f, useMac: _m, clientDomains: _d, ...prefs } = patch.calendar as Partial<Settings["calendar"]>;
+      patch = { ...patch, calendar: { ...before, ...prefs } };
+    }
     const next = saveSettings(patch);
     if (patch.calendar && patch.calendar.popOnCall !== undefined && patch.calendar.popOnCall !== before.popOnCall) restartCallWatch();
     if (patch.calendar && (patch.calendar.myEmails || patch.calendar.remindMinutes !== undefined)) pushCalendar();
@@ -754,6 +767,11 @@ function registerIpc(): void {
   });
   ipcMain.handle("jtba:set-mac-calendar", (_e, on: boolean) => setMacCalendar(!!on));
   ipcMain.handle("jtba:calendar-prefill", (_e, id: string) => prefillFor(String(id)));
+  ipcMain.handle("jtba:forget-client-domain", (_e, domain: string) => {
+    forgetClientDomain(String(domain));
+    pushCalendar();
+    return loadSettings();
+  });
   ipcMain.handle("jtba:prompt-ready", () => currentPrompt());
   ipcMain.handle("jtba:prompt-action", (_e, action: "start" | "details" | "dismiss") => {
     if (action === "start" || action === "details" || action === "dismiss") return promptAction(action);

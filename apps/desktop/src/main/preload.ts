@@ -78,6 +78,7 @@ contextBridge.exposeInMainWorld("jtba", {
   refreshCalendar: () => ipcRenderer.invoke("jtba:refresh-calendar"),
   setMacCalendar: (on: boolean) => ipcRenderer.invoke("jtba:set-mac-calendar", on),
   calendarPrefill: (id: string) => ipcRenderer.invoke("jtba:calendar-prefill", id),
+  forgetClientDomain: (domain: string) => ipcRenderer.invoke("jtba:forget-client-domain", domain),
   onPrefill: (cb: (p: unknown) => void) => on("jtba:prefill", cb),
 
   // Pop-up before a meeting or when a call starts

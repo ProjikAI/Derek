@@ -88,14 +88,26 @@ export function isMeeting(ev: CalendarEvent, me: Me): boolean {
 
 /** The same meeting can be in two calendars (say, Google and the Mac's Calendar): keep one. */
 export function dedupe(events: CalendarEvent[]): CalendarEvent[] {
-  // Calendars give the same meeting different ids, so match on title and start time.
-  const seen = new Map<string, CalendarEvent>();
+  // Calendars give the same meeting different ids, so match on title and start time, unless
+  // the two copies disagree on something that would be the same (the call link or organiser).
+  const seen = new Map<string, CalendarEvent[]>();
   for (const ev of events) {
     const key = `${ev.title.trim().toLowerCase()}|${ev.start}`;
-    const prev = seen.get(key);
-    if (!prev || detail(ev) > detail(prev)) seen.set(key, ev);
+    const list = seen.get(key) ?? [];
+    const i = list.findIndex((p) => sameMeeting(p, ev));
+    if (i < 0) list.push(ev);
+    else if (detail(ev) > detail(list[i]!)) list[i] = ev;
+    seen.set(key, list);
   }
-  return [...seen.values()].sort((a, b) => a.start - b.start);
+  return [...seen.values()].flat().sort((a, b) => a.start - b.start);
+}
+
+function sameMeeting(a: CalendarEvent, b: CalendarEvent): boolean {
+  if (a.source === b.source && a.uid !== b.uid) return false;
+  if (a.joinUrl && b.joinUrl && a.joinUrl !== b.joinUrl) return false;
+  const oa = a.organizer?.email;
+  const ob = b.organizer?.email;
+  return !(oa && ob && oa !== ob);
 }
 
 function detail(ev: CalendarEvent): number {
@@ -172,7 +184,11 @@ export function guessClient(ev: CalendarEvent, me: Me, known: { domains: Record<
   for (const d of domains) if (known.domains[d]) return known.domains[d];
   for (const d of domains) {
     const label = squash(orgLabel(d));
-    const match = known.clients.find((c) => squash(c) === label || (label.length >= 4 && squash(c).startsWith(label)));
+    // "Acme Corp" for acme-corp.com, or "Acme" for acme-corp.com when that's the name you use.
+    const match = known.clients.find((c) => {
+      const k = squash(c);
+      return k === label || (label.length >= 4 && k.startsWith(label)) || (k.length >= 4 && label.startsWith(k));
+    });
     if (match) return match;
   }
   return domains[0] ? titleCase(orgLabel(domains[0])) : undefined;

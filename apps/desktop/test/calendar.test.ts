@@ -57,8 +57,9 @@ describe("reading a Google calendar feed", () => {
   it("expands repeating meetings, skipping removed ones and moving changed ones", () => {
     const standups = cal.events.filter((e) => e.uid === "standup@google.com");
     const days = standups.map((e) => new Date(e.start).toISOString());
-    // Mon 7 Dec moved to 9:30; Wed 9 Dec removed; Mon 14 and Wed 16 Dec as normal (all +11).
-    expect(days).toEqual(["2026-12-06T22:30:00.000Z", "2026-12-13T22:00:00.000Z", "2026-12-15T22:00:00.000Z"]);
+    // Mon 7 Dec moved to 9:30; Wed 9 Dec removed; Mon 21 Dec brought forward to Thu 10 Dec 3 pm;
+    // Mon 14 Dec pushed back out of the window; Wed 16 Dec as normal (all +11).
+    expect(days).toEqual(["2026-12-06T22:30:00.000Z", "2026-12-10T04:00:00.000Z", "2026-12-15T22:00:00.000Z"]);
     expect(standups[0]?.title).toBe("Team stand-up (moved)");
   });
 
@@ -122,6 +123,11 @@ describe("times and text", () => {
     expect(findJoinUrl(["Room 4, level 2"])).toBeUndefined();
   });
 
+  it("keeps agenda items that link to documents, and drops call links", () => {
+    const text = "Review the migration plan at https://example.com/migration\nConfirm the timeline\nJoin Zoom Meeting\nhttps://acme.zoom.us/j/123";
+    expect(agendaText(text)).toBe("Review the migration plan at https://example.com/migration\nConfirm the timeline");
+  });
+
   it("turns HTML invites into text", () => {
     expect(plainText("<p>Agenda</p><ul><li>One &amp; two</li></ul>")).toBe("Agenda\n- One & two");
   });
@@ -170,6 +176,17 @@ describe("matching", () => {
     const a = ev({ title: "Acme call", id: "g1", start: T });
     const b = ev({ title: "Acme call", id: "mac1", start: T, joinUrl: "https://meet.google.com/aaa-bbbb-ccc" });
     expect(dedupe([a, b]).map((e) => e.id)).toEqual(["mac1"]);
+  });
+
+  it("keeps two different meetings with the same title and time", () => {
+    const a = ev({ title: "Daily stand-up", id: "a", uid: "a", start: T, joinUrl: "https://meet.google.com/aaa-bbbb-ccc" });
+    const b = ev({ title: "Daily stand-up", id: "b", uid: "b", start: T, joinUrl: "https://acme.zoom.us/j/1" });
+    expect(dedupe([a, b]).map((e) => e.id)).toEqual(["a", "b"]);
+  });
+
+  it("uses a client name you already have when it's a shorter form of the domain", () => {
+    const e = ev({ attendees: [{ email: "x@acme-corp.com.au" }] });
+    expect(guessClient(e, me, { domains: {}, clients: ["Acme"] })).toBe("Acme");
   });
 
   it("guesses the client from domains, and matches clients met before", () => {

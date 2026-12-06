@@ -132,8 +132,13 @@ function me(s: Settings["calendar"] = loadSettings().calendar): Me {
   return makeMe(s.myEmails.length ? s.myEmails : guessMyEmails([...calendarNames.values()], events));
 }
 
+/**
+ * Client names Derek already knows. Local-only clients are included, so a guess lands on the
+ * exact name in that list (and the meeting stays local) rather than a near miss.
+ */
 function known(s: Settings["calendar"] = loadSettings().calendar) {
-  return { domains: s.clientDomains, clients: [...new Set(Object.values(s.clientDomains))] };
+  const localOnly = loadSettings().localOnlyClients;
+  return { domains: s.clientDomains, clients: [...new Set([...localOnly, ...Object.values(s.clientDomains)])] };
 }
 
 /** Read every calendar now. Calls made while one is running share it. */
@@ -209,7 +214,9 @@ function httpsUrl(raw: string): string {
   } catch {
     throw new Error("That doesn't look like a calendar link. It should start with https:// or webcal://");
   }
-  if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("A calendar link starts with https:// or webcal://");
+  // The link is private, so never over plain http, except to this computer itself.
+  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) throw new Error("A calendar link starts with https:// or webcal://");
   return u.toString();
 }
 
@@ -365,6 +372,13 @@ export function prefillFor(eventId: string): MeetingPrefill | undefined {
  * After a meeting from the calendar starts with a client name, remember which email domains
  * that client uses, so the next meeting with them is named the same way.
  */
+/** Forget one learned email domain, keeping the rest as they are now. */
+export function forgetClientDomain(domain: string): void {
+  const s = loadSettings().calendar;
+  const { [domain]: _gone, ...rest } = s.clientDomains;
+  saveSettings({ calendar: { ...s, clientDomains: rest } });
+}
+
 export function learnClient(eventId: string | undefined, client: string | undefined): void {
   const ev = eventId && byId.get(eventId);
   const name = client?.trim();
@@ -387,6 +401,7 @@ function tick(): void {
     // Close a pop-up that's no longer useful.
     const stale =
       deps?.isLive() ||
+      (i.eventId !== undefined && !byId.has(i.eventId)) ||
       (i.start !== undefined && now > i.start + 15 * 60_000) ||
       (!i.eventId && i.kind === "call" && !detector.inCall && now - prompt.shownAt > 30_000) ||
       now - prompt.shownAt > 30 * 60_000;
@@ -454,6 +469,12 @@ export async function promptAction(action: "start" | "details" | "dismiss"): Pro
   const p = info.eventId ? prefillFor(info.eventId) : undefined;
   if (info.eventId) dismissed.add(info.eventId);
   closePrompt();
+  // The meeting has gone from the calendar since the pop-up appeared: never start a blank one
+  // in its place. Open the form instead, so you can choose.
+  if (info.eventId && !p) {
+    if (action !== "dismiss") deps.showDetails(undefined);
+    return;
+  }
   if (action === "start") await deps.startMeeting(p);
   else if (action === "details") deps.showDetails(p);
 }

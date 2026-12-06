@@ -41,16 +41,17 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
     if (ev.isRecurrenceException()) exceptions.push(ev);
     else masters.set(ev.uid || `${ev.summary}|${ev.startDate}`, ev);
   }
-  const orphans: ICAL.Event[] = [];
+  // Each changed occurrence is read at its own (new) time, and the original slot it replaces is
+  // skipped. That way a meeting moved into the window from outside it, or out of it, is right.
+  const replaced = new Map<string, Set<number>>();
   for (const ex of exceptions) {
-    const m = masters.get(ex.uid);
-    if (m) {
-      try {
-        m.relateException(ex);
-      } catch {
-        orphans.push(ex);
-      }
-    } else orphans.push(ex);
+    try {
+      const at = toEpoch(ex.recurrenceId, tzidOf(ex, "recurrence-id"));
+      if (!replaced.has(ex.uid)) replaced.set(ex.uid, new Set());
+      replaced.get(ex.uid)!.add(at);
+    } catch {
+      // No usable RECURRENCE-ID: it still shows at its own time below.
+    }
   }
 
   const out: CalendarEvent[] = [];
@@ -61,7 +62,15 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
     out.push(toEvent(item, opts.source, s, Math.max(e, s), start.isDate, ev.uid));
   };
 
-  for (const ev of [...masters.values(), ...orphans]) {
+  for (const ex of exceptions) {
+    try {
+      add(ex, ex, ex.startDate, ex.endDate);
+    } catch {
+      // skip an unreadable change
+    }
+  }
+
+  for (const ev of masters.values()) {
     try {
       if (!ev.isRecurring()) {
         add(ev, ev, ev.startDate, ev.endDate);
@@ -73,8 +82,10 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         const rough = next.toJSDate().getTime();
         if (rough > opts.to + 86_400_000) break;
         if (rough < opts.from - 2 * 86_400_000) continue;
-        const d = ev.getOccurrenceDetails(next);
-        add(ev, d.item, d.startDate, d.endDate);
+        if (replaced.get(ev.uid)?.has(toEpoch(next, tzidOf(ev, "dtstart")))) continue;
+        const end = next.clone();
+        end.addDuration(ev.duration);
+        add(ev, ev, next, end);
       }
     } catch {
       // One unreadable meeting shouldn't hide the rest of the calendar.
@@ -335,7 +346,8 @@ export function agendaText(description: string | undefined): string | undefined 
   // Google wraps its joining instructions between two "-::~:~::~" lines.
   const text0 = description.replace(/-::~[:~]+-[\s\S]*?-::~[:~]+-/g, "");
   const boiler = [
-    /https?:\/\/\S+/i,
+    // Call and help links; other links (a document, a ticket) are part of the agenda.
+    /https?:\/\/(?:[\w-]+\.)*(?:zoom\.(?:us|com)|teams\.(?:microsoft|live)\.com|meet\.google\.com|webex\.com|support\.google\.com|aka\.ms|go\.microsoft\.com|g\.co|calendar\.google\.com)\b/i,
     /\b(meeting|conference|webinar)\s*(id|number)\b/i,
     /\b(passcode|password|pin)\b\s*[:#]/i,
     /\bdial[- ]?in\b|\bdial by your location\b|\bfind your local number\b|\bjoin by phone\b|\bjoin by video system\b|\bjoin with google meet\b/i,

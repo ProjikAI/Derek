@@ -26,7 +26,9 @@ function ago(ms: number): string {
 export function UpNext({ cal, selected, onUse }: { cal?: CalendarStatus; selected?: string; onUse(e: EventSummary): void }) {
   if (!cal || !cal.sources.length) return null;
   // Today's and tomorrow's, up to four.
-  const list = cal.upcoming.filter((e) => e.start < Date.now() + 36 * 3_600_000).slice(0, 4);
+  const today = new Date();
+  const endOfTomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 2).getTime();
+  const list = cal.upcoming.filter((e) => e.start < endOfTomorrow).slice(0, 4);
   return (
     <div className="upnext">
       <div className="context-title">From your calendar</div>
@@ -56,25 +58,31 @@ interface Props {
   cal?: CalendarStatus;
   setCal(c: CalendarStatus): void;
   settings: Settings;
-  save(patch: Partial<Settings>): void;
+  setSettings(s: Settings): void;
   run(fn: () => Promise<unknown>): Promise<void>;
   busy: boolean;
 }
 
 /** The Calendar card: which calendars Derek reads, and when he pops up. */
-export function CalendarSettings({ cal, setCal, settings, save, run, busy }: Props) {
+export function CalendarSettings({ cal, setCal, settings, setSettings, run, busy }: Props) {
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
   const [adding, setAdding] = useState(false);
   const c = settings.calendar;
-  const setC = (patch: Partial<Settings["calendar"]>) => save({ calendar: { ...c, ...patch } });
+  // Send only what changed, so this window's copy of the settings can't undo anything else.
+  const setC = (patch: Partial<Settings["calendar"]>) => void api().setSettings({ calendar: patch }).then(setSettings);
+  // After a change to which calendars are read, pick up the saved settings too.
+  const changed = async (next: Promise<CalendarStatus>) => {
+    setCal(await next);
+    setSettings(await api().getSettings());
+  };
   const mac = isMac();
 
   const add = () =>
     run(async () => {
       setAdding(true);
       try {
-        setCal(await api().addCalendar(name, link));
+        await changed(api().addCalendar(name, link));
         setName("");
         setLink("");
       } finally {
@@ -106,14 +114,14 @@ export function CalendarSettings({ cal, setCal, settings, save, run, busy }: Pro
                   onClick={() =>
                     void run(async () => {
                       if (!confirm(`Stop reading "${s.name}"?`)) return;
-                      setCal(await api().removeCalendar(s.id));
+                      await changed(api().removeCalendar(s.id));
                     })
                   }
                 >
                   Remove
                 </button>
               ) : (
-                <button className="link" onClick={() => void run(async () => setCal(await api().setMacCalendar(false)))}>
+                <button className="link" onClick={() => void run(() => changed(api().setMacCalendar(false)))}>
                   Turn off
                 </button>
               )}
@@ -132,7 +140,7 @@ export function CalendarSettings({ cal, setCal, settings, save, run, busy }: Pro
               Reads every calendar in the Calendar app, including Google, Outlook (Microsoft 365) and iCloud accounts you've added to it. New meetings show up straight away. macOS asks you to allow it.
             </p>
             <div className="row">
-              <button className="btn" disabled={busy || !cal?.mac.available} onClick={() => void run(async () => setCal(await api().setMacCalendar(true)))}>
+              <button className="btn" disabled={busy || !cal?.mac.available} onClick={() => void run(() => changed(api().setMacCalendar(true)))}>
                 Use this Mac's calendars
               </button>
               {cal && !cal.mac.available && <span className="muted small">Not in this copy of Derek.</span>}
@@ -230,10 +238,7 @@ export function CalendarSettings({ cal, setCal, settings, save, run, busy }: Pro
                 </span>
                 <button
                   className="link bad"
-                  onClick={() => {
-                    const { [d]: _gone, ...rest } = c.clientDomains;
-                    setC({ clientDomains: rest });
-                  }}
+                  onClick={() => void api().forgetClientDomain(d).then(setSettings)}
                 >
                   Forget
                 </button>
