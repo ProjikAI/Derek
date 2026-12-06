@@ -45,9 +45,10 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
   // skipped. That way a meeting moved into the window from outside it, or out of it, is right.
   const replaced = new Map<string, Set<number>>();
   // "This and following" changes (RANGE=THISANDFUTURE) also move every later occurrence.
-  // The move is kept in clock time when the change is in the same time zone, so a series moved
-  // across a daylight-saving change still lands at the new local time every week.
-  const ranges = new Map<string, { from: number; shift: number; clock?: number; length: number; item: ICAL.Event }[]>();
+  // The move is measured in clock time (09:00 to 10:00 is an hour, whatever the date), and each
+  // later meeting is read by the changed meeting's clock, so a series moved across a
+  // daylight-saving change, or into another time zone, keeps its new time every week.
+  const ranges = new Map<string, { from: number; shift: number; clock: number; length: number; item: ICAL.Event }[]>();
   for (const ex of exceptions) {
     try {
       const at = toEpoch(ex.recurrenceId, tzidOf(ex, "recurrence-id"));
@@ -58,8 +59,7 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         const s = toEpoch(ex.startDate, tzidOf(ex, "dtstart"));
         const e = ex.endDate ? toEpoch(ex.endDate, tzidOf(ex, "dtend") ?? tzidOf(ex, "dtstart")) : s;
         const list = ranges.get(ex.uid) ?? [];
-        const sameZone = zoneKey(ex.startDate, tzidOf(ex, "dtstart")) === zoneKey(ex.recurrenceId, tzidOf(ex, "recurrence-id"));
-        const clock = sameZone ? wallSeconds(ex.startDate) - wallSeconds(ex.recurrenceId) : undefined;
+        const clock = wallSeconds(ex.startDate) - wallSeconds(ex.recurrenceId);
         list.push({ from: at, shift: s - at, clock, length: Math.max(0, e - s), item: ex });
         list.sort((a, b) => a.from - b.from);
         ranges.set(ex.uid, list);
@@ -95,7 +95,7 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         continue;
       }
       const moves = ranges.get(ev.uid) ?? [];
-      const reach = Math.max(0, ...moves.map((m) => Math.abs(m.shift)));
+      const reach = Math.max(0, ...moves.map((m) => Math.max(Math.abs(m.shift), Math.abs(m.clock) * 1000)));
       const it = ev.iterator();
       for (let n = 0, next = it.next(); next && n < MAX_OCCURRENCES; n++, next = it.next()) {
         // Rough bounds first (a day's margin covers any time zone, plus any series move), exact times after.
@@ -107,12 +107,19 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
         // The latest "this and following" change before this slot moves it.
         const move = moves.filter((m) => m.from < slot).pop();
         if (move) {
-          let s = slot + move.shift;
-          if (move.clock !== undefined) {
-            const t = next.clone();
-            t.adjust(0, 0, 0, move.clock);
-            s = toEpoch(t, tzidOf(move.item, "dtstart"));
+          const shifted = next.clone();
+          shifted.adjust(0, 0, 0, move.clock);
+          // The same clock reading, in the changed meeting's time zone.
+          const t = move.item.startDate.clone();
+          t.year = shifted.year;
+          t.month = shifted.month;
+          t.day = shifted.day;
+          if (!t.isDate) {
+            t.hour = shifted.hour;
+            t.minute = shifted.minute;
+            t.second = shifted.second;
           }
+          const s = toEpoch(t, tzidOf(move.item, "dtstart"));
           addAt(ev.uid, move.item, s, s + move.length, next.isDate);
           continue;
         }
@@ -128,14 +135,6 @@ export function parseIcs(text: string, opts: { source: string; from: number; to:
   out.sort((a, b) => a.start - b.start);
   const name = cal.getFirstPropertyValue("x-wr-calname");
   return { name: typeof name === "string" ? name : undefined, events: out };
-}
-
-/** Which clock a time is read by: a named zone, UTC, floating local time, or a whole day. */
-function zoneKey(t: ICAL.Time, tzid?: string): string {
-  if (t.isDate) return "date";
-  const zoneId = t.zone?.tzid;
-  if (zoneId === "UTC" || zoneId === "Z" || t.zone === ICAL.Timezone.utcTimezone) return "utc";
-  return tzid ? `tz:${tzid}` : zoneId && zoneId !== "floating" ? `tz:${zoneId}` : "floating";
 }
 
 /** A time's clock reading in seconds, ignoring its time zone. */

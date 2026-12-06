@@ -155,6 +155,23 @@ describe("a change to this and all later occurrences", () => {
     expect(toUtc.length).toBeGreaterThan(1);
   });
 
+  it("keeps a series moved from local time to UTC on its new time after the clocks change", () => {
+    // A weekly 09:00 local meeting moved to 10:00 UTC from 19 October; the clocks go back on the 25th.
+    const ics = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:l@example", "DTSTART:20261005T090000", "DURATION:PT30M", "RRULE:FREQ=WEEKLY", "SUMMARY:Sync", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:l@example", "RECURRENCE-ID;RANGE=THISANDFUTURE:20261019T090000", "DTSTART:20261019T100000Z", "DURATION:PT30M", "SUMMARY:Sync", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const ev = parseIcs(ics, { source: "s", from: Date.UTC(2026, 9, 18), to: Date.UTC(2026, 10, 10) }).events;
+    expect(ev.map((e) => new Date(e.start).toISOString().slice(5, 16))).toEqual(["10-19T10:00", "10-26T10:00", "11-02T10:00", "11-09T10:00"]);
+  });
+
+  it("follows a series moved into another time zone", () => {
+    const ics = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:x@example", "DTSTART;TZID=America/New_York:20260302T090000", "DURATION:PT30M", "RRULE:FREQ=WEEKLY", "SUMMARY:Sync", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:x@example", "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20260302T090000", "DTSTART;TZID=Europe/London:20260302T140000", "DURATION:PT30M", "SUMMARY:Sync", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const ev = parseIcs(ics, { source: "s", from: Date.UTC(2026, 2, 1), to: Date.UTC(2026, 3, 1) }).events;
+    const london = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
+    expect(ev.map((e) => london(e.start))).toEqual(ev.map(() => "14:00"));
+    expect(ev.length).toBe(5);
+  });
+
   it("keeps the new local time when the move crosses the clocks going back", () => {
     const cal = parseIcs(nyMove("20261030", "20261102"), { source: "s", from: Date.UTC(2026, 10, 1), to: Date.UTC(2026, 10, 20) });
     expect(cal.events.map((e) => `${local(e.start)} ${(e.end - e.start) / 60_000}`)).toEqual(["Mon 9:00 AM 30", "Mon 9:00 AM 30", "Mon 9:00 AM 30"]);
