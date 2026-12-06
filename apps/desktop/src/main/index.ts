@@ -55,6 +55,24 @@ import { addProvider, aiStatus, buildModels, listModels, removeProvider, setRole
 import { allTemplates, deleteTemplate, saveTemplate, templateList } from "./templates.js";
 import { CONTEXT_EXTENSIONS, readContextFile, tidy, type ContextDoc } from "./context.js";
 import { downloadModel, findWhisperServer, isGgmlModel, modelPath, WHISPER_MODELS, WhisperServer, type WhisperModelId } from "./whisper.js";
+import {
+  addCalendarFeed,
+  calendarStatus,
+  closePrompt,
+  currentPrompt,
+  forgetClientDomain,
+  initCalendar,
+  learnClient,
+  prefillFor,
+  promptAction,
+  promptBounds,
+  refreshCalendars,
+  removeCalendarFeed,
+  restartCallWatch,
+  setMacCalendar,
+  stopCalendar,
+} from "./calendar.js";
+import type { MeetingPrefill } from "../calendar/types.js";
 
 const isMac = process.platform === "darwin";
 const RENDERER = path.join(__dirname, "renderer", "index.html");
@@ -329,6 +347,69 @@ function createBriefWindow(): BrowserWindow {
   return win;
 }
 
+/** The small pop-up shown before a meeting or when a call starts. It doesn't take focus from the call. */
+function createPromptWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    ...promptBounds(),
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: true,
+    show: false,
+    title: "Derek",
+    backgroundColor: "#17171a",
+    webPreferences: baseWebPreferences(),
+  });
+  win.setAlwaysOnTop(true, "floating");
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // Like the panel, kept out of screen shares.
+  win.setContentProtection(true);
+  void win.loadFile(RENDERER, { hash: "prompt" });
+  win.once("ready-to-show", () => win.showInactive());
+  return win;
+}
+
+function showControl(): BrowserWindow {
+  if (!control || control.isDestroyed()) control = createControlWindow();
+  else {
+    control.show();
+    control.focus();
+  }
+  return control;
+}
+
+function sendToControl(channel: string, value: unknown): void {
+  const win = showControl();
+  if (win.webContents.isLoading()) win.webContents.once("did-finish-load", () => win.webContents.send(channel, value));
+  else win.webContents.send(channel, value);
+}
+
+let calendarQueued = false;
+function pushCalendar(): void {
+  if (calendarQueued) return;
+  calendarQueued = true;
+  setTimeout(() => {
+    calendarQueued = false;
+    if (control && !control.isDestroyed()) control.webContents.send("jtba:calendar", calendarStatus());
+  }, 100);
+}
+
+function startFromCalendar(p?: MeetingPrefill): Promise<void> {
+  return startSession({
+    title: p?.title,
+    client: p?.client,
+    context: p?.doc ? [p.doc] : undefined,
+    calendarEventId: p?.eventId,
+  }).then(
+    () => undefined,
+    (err) => {
+      showControl();
+      showError("Could not start the meeting", err);
+    },
+  );
+}
+
 function createCaptureWindow(): BrowserWindow {
   const win = new BrowserWindow({
     show: false,
@@ -354,6 +435,8 @@ export interface StartOptions {
   context?: ContextDoc[];
   /** Pick up what earlier meetings with this client established. Default true. */
   usePrevious?: boolean;
+  /** The calendar meeting this was started from, so Derek learns which client it was. */
+  calendarEventId?: string;
 }
 
 async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
@@ -373,7 +456,13 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
   }
 
   const client = opts.client?.trim() || undefined;
-  const localOnly = !!client && settings.localOnlyClients.some((c) => c.toLowerCase() === client.toLowerCase());
+  closePrompt();
+  try {
+    learnClient(opts.calendarEventId, client);
+  } catch (err) {
+    log("could not remember the client's email domain", err);
+  }
+  const localOnly = !!client && settings.localOnlyClients.some((c) => sameClient(c, client));
   const session = newSession({
     title: opts.title?.trim() || `Meeting ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
     templateId: opts.templateId || settings.defaultTemplate,
@@ -472,6 +561,12 @@ async function startSession(opts: StartOptions = {}): Promise<{ id: string }> {
   });
   pushStatus();
   return { id: session.id };
+}
+
+/** Client names match ignoring case, spaces and punctuation: "ACME Corp." is "Acme Corp". */
+function sameClient(a: string, b: string): boolean {
+  const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return squash(a) === squash(b);
 }
 
 function onTranscript(e: TranscriptEvent): void {
@@ -648,9 +743,38 @@ function registerIpc(): void {
   });
   ipcMain.handle("jtba:get-settings", () => loadSettings());
   ipcMain.handle("jtba:set-settings", (_e, patch: Partial<Settings>) => {
+    const before = loadSettings().calendar;
+    if (patch.calendar) {
+      // The window sends only the preferences it changed. Which calendars are read, and the
+      // learned clients, change only through their own calls, so a stale window can't undo them.
+      const { feeds: _f, useMac: _m, clientDomains: _d, ...prefs } = patch.calendar as Partial<Settings["calendar"]>;
+      patch = { ...patch, calendar: { ...before, ...prefs } };
+    }
     const next = saveSettings(patch);
+    if (patch.calendar && patch.calendar.popOnCall !== undefined && patch.calendar.popOnCall !== before.popOnCall) restartCallWatch();
+    if (patch.calendar && (patch.calendar.myEmails || patch.calendar.remindMinutes !== undefined)) pushCalendar();
     pushStatus();
     return next;
+  });
+
+  // Calendar
+  ipcMain.handle("jtba:calendar", () => calendarStatus());
+  ipcMain.handle("jtba:add-calendar", (_e, name: string, link: string) => addCalendarFeed(String(name ?? ""), String(link ?? "")));
+  ipcMain.handle("jtba:remove-calendar", (_e, id: string) => removeCalendarFeed(String(id)));
+  ipcMain.handle("jtba:refresh-calendar", async () => {
+    await refreshCalendars();
+    return calendarStatus();
+  });
+  ipcMain.handle("jtba:set-mac-calendar", (_e, on: boolean) => setMacCalendar(!!on));
+  ipcMain.handle("jtba:calendar-prefill", (_e, id: string) => prefillFor(String(id)));
+  ipcMain.handle("jtba:forget-client-domain", (_e, domain: string) => {
+    forgetClientDomain(String(domain));
+    pushCalendar();
+    return loadSettings();
+  });
+  ipcMain.handle("jtba:prompt-ready", () => currentPrompt());
+  ipcMain.handle("jtba:prompt-action", (_e, action: "start" | "details" | "dismiss") => {
+    if (action === "start" || action === "details" || action === "dismiss") return promptAction(action);
   });
   // Model providers. Each change pushes the new status to the window.
   const aiChange = <A extends unknown[], R>(fn: (...a: A) => R) => async (_e: unknown, ...a: A) => {
@@ -756,10 +880,10 @@ function registerIpc(): void {
     return shell.openPath(dir);
   });
   ipcMain.handle("jtba:open-log", () => shell.openPath(userFile("logs", "main.log")));
-  ipcMain.handle("jtba:open-privacy", (_e, which: "microphone" | "screen") => {
+  ipcMain.handle("jtba:open-privacy", (_e, which: "microphone" | "screen" | "calendars") => {
     if (process.platform === "win32") return which === "microphone" ? shell.openExternal("ms-settings:privacy-microphone") : undefined;
     if (!isMac) return;
-    const pane = which === "microphone" ? "Privacy_Microphone" : "Privacy_ScreenCapture";
+    const pane = which === "microphone" ? "Privacy_Microphone" : which === "calendars" ? "Privacy_Calendars" : "Privacy_ScreenCapture";
     return shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`);
   });
 }
@@ -830,6 +954,16 @@ if (!gotLock) {
     registerIpc();
     control = createControlWindow();
     registerStartHotkey();
+    if (!process.env.JTBA_E2E_OUT) {
+      initCalendar({
+        log,
+        isLive: () => !!live || !!ending,
+        startMeeting: startFromCalendar,
+        showDetails: (p) => sendToControl("jtba:prefill", p ?? null),
+        changed: pushCalendar,
+        promptWindow: createPromptWindow,
+      });
+    }
     log("app ready", { version: app.getVersion(), platform: process.platform, electron: process.versions.electron });
 
     if (process.env.JTBA_E2E_OUT) {
@@ -877,6 +1011,7 @@ if (!gotLock) {
   });
 
   app.on("will-quit", () => {
+    stopCalendar();
     globalShortcut.unregisterAll();
     whisper?.stop();
     store?.flush();

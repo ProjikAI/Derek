@@ -1,0 +1,95 @@
+BEGIN:VCALENDAR
+PRODID:-//Google Inc//Google Calendar 70.9054//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:sam@example-consulting.com
+X-WR-TIMEZONE:Australia/Sydney
+BEGIN:VTIMEZONE
+TZID:Australia/Sydney
+X-LIC-LOCATION:Australia/Sydney
+BEGIN:STANDARD
+TZOFFSETFROM:+1100
+TZOFFSETTO:+1000
+TZNAME:AEST
+DTSTART:19700405T030000
+RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU
+END:STANDARD
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+1000
+TZOFFSETTO:+1100
+TZNAME:AEDT
+DTSTART:19701004T020000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=1SU
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=Australia/Sydney:20261208T100000
+DTEND;TZID=Australia/Sydney:20261208T110000
+DTSTAMP:20261201T000000Z
+ORGANIZER;CN=Sam Lee:mailto:sam@example-consulting.com
+UID:discovery-acme@google.com
+ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=Jane Smith;X-NUM-GUESTS=0:mailto:jane.smith@acme-corp.com.au
+ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=sam@example-consulting.com;X-NUM-GUESTS=0:mailto:sam@example-consulting.com
+X-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij
+DESCRIPTION:Agenda:\n- Current ordering process\n- Pain points with the warehouse system\n\n-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-\nJoin with Google Meet: https://meet.google.com/abc-defg-hij\nLearn more about Meet at: https://support.google.com/a/users/answer/9282720\n\nPlease do not edit this section.\n-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Acme discovery call
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Australia/Sydney:20261102T090000
+DTEND;TZID=Australia/Sydney:20261102T093000
+RRULE:FREQ=WEEKLY;BYDAY=MO,WE
+EXDATE;TZID=Australia/Sydney:20261209T090000
+DTSTAMP:20261201T000000Z
+UID:standup@google.com
+ATTENDEE;PARTSTAT=ACCEPTED;CN=Priya:mailto:priya@example-consulting.com
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:sam@example-consulting.com
+SUMMARY:Team stand-up
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Australia/Sydney:20261207T093000
+DTEND;TZID=Australia/Sydney:20261207T100000
+RECURRENCE-ID;TZID=Australia/Sydney:20261207T090000
+DTSTAMP:20261201T000000Z
+UID:standup@google.com
+ATTENDEE;PARTSTAT=ACCEPTED;CN=Priya:mailto:priya@example-consulting.com
+SUMMARY:Team stand-up (moved)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Australia/Sydney:20261210T150000
+DTEND;TZID=Australia/Sydney:20261210T153000
+RECURRENCE-ID;TZID=Australia/Sydney:20261221T090000
+DTSTAMP:20261201T000000Z
+UID:standup@google.com
+SUMMARY:Team stand-up (brought forward)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Australia/Sydney:20261230T090000
+DTEND;TZID=Australia/Sydney:20261230T093000
+RECURRENCE-ID;TZID=Australia/Sydney:20261214T090000
+DTSTAMP:20261201T000000Z
+UID:standup@google.com
+SUMMARY:Team stand-up (pushed back)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261208
+DTEND;VALUE=DATE:20261209
+DTSTAMP:20261201T000000Z
+UID:holiday@google.com
+SUMMARY:Office closed
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261208T040000Z
+DTEND:20261208T043000Z
+DTSTAMP:20261201T000000Z
+UID:declined@google.com
+ORGANIZER;CN=Bob:mailto:bob@globex.example
+ATTENDEE;PARTSTAT=DECLINED;CN=Sam Lee:mailto:sam@example-consulting.com
+ATTENDEE;PARTSTAT=ACCEPTED;CN=Bob:mailto:bob@globex.example
+LOCATION:https://us02web.zoom.us/j/81234567890?pwd=abc123
+SUMMARY:Globex catch-up
+END:VEVENT
+END:VCALENDAR

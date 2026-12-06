@@ -70,5 +70,19 @@ contextBridge.exposeInMainWorld("jtba", {
   deleteSession: (id: string) => ipcRenderer.invoke("jtba:delete-session", id),
   openBriefs: () => ipcRenderer.invoke("jtba:open-briefs"),
   openLog: () => ipcRenderer.invoke("jtba:open-log"),
-  openPrivacy: (which: "microphone" | "screen") => ipcRenderer.invoke("jtba:open-privacy", which),
+  openPrivacy: (which: "microphone" | "screen" | "calendars") => ipcRenderer.invoke("jtba:open-privacy", which),
+  calendar: () => ipcRenderer.invoke("jtba:calendar"),
+  onCalendar: (cb: (c: unknown) => void) => on("jtba:calendar", cb),
+  addCalendar: (name: string, link: string) => ipcRenderer.invoke("jtba:add-calendar", name, link),
+  removeCalendar: (id: string) => ipcRenderer.invoke("jtba:remove-calendar", id),
+  refreshCalendar: () => ipcRenderer.invoke("jtba:refresh-calendar"),
+  setMacCalendar: (on: boolean) => ipcRenderer.invoke("jtba:set-mac-calendar", on),
+  calendarPrefill: (id: string) => ipcRenderer.invoke("jtba:calendar-prefill", id),
+  forgetClientDomain: (domain: string) => ipcRenderer.invoke("jtba:forget-client-domain", domain),
+  onPrefill: (cb: (p: unknown) => void) => on("jtba:prefill", cb),
+
+  // Pop-up before a meeting or when a call starts
+  prompt: () => ipcRenderer.invoke("jtba:prompt-ready"),
+  onPrompt: (cb: (p: unknown) => void) => on("jtba:prompt", cb),
+  promptAction: (action: "start" | "details" | "dismiss") => ipcRenderer.invoke("jtba:prompt-action", action),
 });
