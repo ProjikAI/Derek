@@ -49,7 +49,7 @@ Your next meetings today and tomorrow appear at the top of **New meeting**, unde
 - **Client**: worked out from the other people's email addresses (see [below](#client)).
 - **Calendar invite**: attached under **Before the meeting**, so Derek knows who's coming and what the agenda is. The links, dial-in numbers and passcodes are taken out. Click **×** to remove it.
 
-If the form already had documents attached for a different meeting, Derek takes them off so one client's documents don't go into another's meeting, and tells you. Click **Put back** if you did mean them for this one.
+If the form already had documents attached for a different meeting, Derek takes them off so one client's documents don't go into another's meeting, and tells you. Click **Put back** if you did mean them for this one. They stay there, even after you start a meeting, until you put them back or click **Discard**.
 
 Change anything you like, then click **Start meeting**.
 

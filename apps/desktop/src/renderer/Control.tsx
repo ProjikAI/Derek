@@ -69,8 +69,9 @@ export function Control() {
   const [eventId, setEventId] = useState<string>();
   const [, tick] = useState(0);
 
-  // Documents taken off the form when it switched to another meeting, so they can be put back.
-  const [setAside, setSetAside] = useState<ContextDoc[]>();
+  // Documents taken off the form when it switched to another meeting, one batch per earlier
+  // draft, kept until you put them back or discard them (starting a meeting doesn't clear them).
+  const [setAside, setSetAside] = useState<{ id: number; from: string; docs: ContextDoc[] }[]>([]);
   // The form as it is now, for applyPrefill (which is set up once).
   const draft = useRef({ title, client, eventId, docs });
   draft.current = { title, client, eventId, docs };
@@ -93,7 +94,8 @@ export function Control() {
       setDocs([...mine, ...invite]);
     } else {
       setDocs(invite);
-      setSetAside(mine);
+      const from = cur.client.trim() || cur.title.trim();
+      setSetAside((b) => [...b, { id: Date.now() + Math.random(), from, docs: mine }]);
     }
   }, []);
 
@@ -170,7 +172,6 @@ export function Control() {
       });
       setDocs([]);
       setEventId(undefined);
-      setSetAside(undefined);
     });
   const localOnly = !!client.trim() && settings.localOnlyClients.some((c) => c.toLowerCase() === client.trim().toLowerCase());
 
@@ -251,24 +252,30 @@ export function Control() {
               ))}
             </select>
           </label>
-          {setAside && (
-            <p className="hint">
-              {setAside.length === 1 ? `"${setAside[0]!.name}" was` : `${setAside.length} documents were`} attached for another meeting, so Derek took{" "}
-              {setAside.length === 1 ? "it" : "them"} off.{" "}
+          {setAside.map((batch) => (
+            <p className="hint" key={batch.id}>
+              {batch.docs.length === 1 ? `"${batch.docs[0]!.name}"` : `${batch.docs.length} documents`} {batch.from ? `from your ${batch.from} draft` : "from an earlier draft"}{" "}
+              {batch.docs.length === 1 ? "was taken off, so it doesn't" : "were taken off, so they don't"} go into this meeting.{" "}
               <button
                 className="link"
                 onClick={() => {
-                  setDocs((d) => [...d, ...setAside]);
-                  setSetAside(undefined);
+                  setDocs((d) => [...d, ...batch.docs]);
+                  setSetAside((all) => all.filter((x) => x.id !== batch.id));
                 }}
               >
                 Put back
               </button>{" "}
-              <button className="link" onClick={() => setSetAside(undefined)}>
-                OK
+              <button
+                className="link bad"
+                onClick={() => {
+                  if (confirm(`Discard ${batch.docs.length === 1 ? `"${batch.docs[0]!.name}"` : `these ${batch.docs.length} documents`}? Anything you pasted can't be got back.`))
+                    setSetAside((all) => all.filter((x) => x.id !== batch.id));
+                }}
+              >
+                Discard
               </button>
             </p>
-          )}
+          ))}
           <MeetingContext
             client={client}
             localOnly={localOnly}
