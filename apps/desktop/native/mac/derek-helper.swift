@@ -7,6 +7,7 @@
 //
 // "access" is "granted", "denied" or "not-determined".
 
+import AppKit
 import CoreAudio
 import EventKit
 import Foundation
